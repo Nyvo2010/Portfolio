@@ -85,3 +85,8 @@ async function boot() {
 
 boot();
 
+// Dev-only visual feedback overlay (local-only, never deployed).
+if (import.meta.env.DEV) {
+  import(/* @vite-ignore */ './dev/agentation.local.jsx').catch(() => {});
+}
+

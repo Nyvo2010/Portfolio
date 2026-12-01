@@ -12,6 +12,7 @@ import { initMenu } from './components/menu.js';
 import { initPageTransition } from './components/page-transition.js';
 import { initHeader } from './components/header.js';
 import { initScale } from './lib/scale.js';
+import { fitText } from './lib/fit.js';
 import { initLayout, onLayout } from './lib/layout.js';
 import { lineReveals, softReveals, introHeader } from './lib/reveal.js';
 import { splitLines, unsplit } from './lib/split.js';
@@ -36,9 +37,20 @@ function splitAll() {
   });
 }
 
+function fitDisplays() {
+  const title = document.querySelector('.project-hero__title');
+  const head = document.querySelector('.project-hero__head');
+  if (title && head) fitText(title, { limit: head, min: 18 });
+
+  const cta = document.querySelector('.footer__stage .display');
+  const footerStage = document.querySelector('.footer__stage');
+  if (cta && footerStage) fitText(cta, { limit: footerStage, min: 18 });
+}
+
 /** Back to plain text, then split again: the order every path shares. */
 function relayoutType() {
   document.querySelectorAll(SPLIT).forEach((el) => unsplit(el));
+  fitDisplays();
   splitAll();
 }
 
@@ -102,4 +114,9 @@ boot().catch((error) => {
   console.error('[project] boot', error);
   if (typeof window.__loaderDismiss === 'function') window.__loaderDismiss();
 });
+
+// Dev-only visual feedback overlay (local-only, never deployed).
+if (import.meta.env.DEV) {
+  import(/* @vite-ignore */ './dev/agentation.local.jsx').catch(() => {});
+}
 

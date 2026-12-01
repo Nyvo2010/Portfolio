@@ -40,3 +40,6 @@ Thumbs.db
 
 # local tool output
 .local/
+
+# local-only dev tooling (agentation overlay + its deps)
+/src/dev/

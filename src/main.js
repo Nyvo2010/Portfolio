@@ -210,3 +210,11 @@ boot().catch((error) => {
   revealFallback();
 });
 
+// Dev-only visual feedback overlay. The module (and agentation/React) is
+// intentionally NOT in package.json or the repo: it only exists on the dev
+// machine. `/* @vite-ignore */` keeps Vite from trying to resolve it at
+// build time, so a missing file never breaks the deployed build.
+if (import.meta.env.DEV) {
+  import(/* @vite-ignore */ './dev/agentation.local.jsx').catch(() => {});
+}
+

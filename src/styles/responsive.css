@@ -254,6 +254,13 @@
     display: block;
   }
 
+  /* the grain canvas bleeds past the title on both sides; on a phone the
+     title fills the column, so leave room on the right or the bleed (and the
+     last letters) get clipped by the page's overflow-x: clip */
+  .project-hero__title {
+    margin-right: calc(24 * var(--s));
+  }
+
   .project-hero__desc {
     width: 100%;
     margin-top: calc(20 * var(--s));
