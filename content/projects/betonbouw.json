@@ -1,0 +1,40 @@
+{
+  "slug": "betonbouw",
+  "name": "Betonbouw",
+  "desc": "Site for Betonbouw made during internship",
+  "date": "19.05.26",
+  "image": "/assets/projects/betonbouw.webp",
+  "imageAlt": "The Betonbouw website",
+  "imageW": 1200,
+  "imageH": 900,
+  "gallery": [
+    {
+      "src": "/assets/projects/betonbouw/home-about.webp",
+      "alt": "The Betonbouw homepage, leading with the company story and links to the team and story pages",
+      "w": 2400,
+      "h": 1500
+    },
+    {
+      "src": "/assets/projects/betonbouw/signature-projects.webp",
+      "alt": "The signature projects section, with a card for every build",
+      "w": 2400,
+      "h": 1500
+    },
+    {
+      "src": "/assets/projects/betonbouw/signature-gallery.webp",
+      "alt": "The signature gallery with a filter for each discipline",
+      "w": 2400,
+      "h": 1500
+    },
+    {
+      "src": "/assets/projects/betonbouw/internship-presentation.webp",
+      "alt": "Holding the internship presentation about the Betonbouw website",
+      "w": 2400,
+      "h": 1800
+    }
+  ],
+  "body": [
+    "Betonbouw is a construction company working across civil, commercial, residential and restoration projects. I built a new concept website for them during my internship, from the first layout through to the finished WordPress site.",
+    "The site leads with the story of the company, while giving it a fresh minimal redesigned and clearer look."
+  ]
+}

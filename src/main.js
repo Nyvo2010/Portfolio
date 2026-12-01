@@ -10,6 +10,9 @@ import { initClock } from './components/clock.js';
 import { initLinks } from './components/links.js';
 import { mountLists } from './components/rows.js';
 import { initLabHint } from './components/lab-hint.js';
+import { initAboutHover } from './components/about-hover.js';
+import { initAboutLines } from './components/about-lines.js';
+import { initCursorHint } from './components/cursor-hint.js';
 import { initPageTransition } from './components/page-transition.js';
 import { initHeader } from './components/header.js';
 import { initHero } from './components/hero.js';
@@ -18,7 +21,6 @@ import { fitText } from './lib/fit.js';
 import { initScale } from './lib/scale.js';
 import { lineReveals, softReveals, heroIntro } from './lib/reveal.js';
 import { initLayout, onLayout } from './lib/layout.js';
-import { initScrollBlur } from './lib/blur.js';
 import { splitLines, unsplit } from './lib/split.js';
 import { initGrainText, renderGrainText } from './lib/grain-text.js';
 import { initGrainImages } from './lib/grain-image.js';
@@ -120,6 +122,8 @@ async function boot() {
   safe('page transition', initPageTransition);
   safe('lists', mountLists);
   safe('lab hint', initLabHint);
+  safe('about hover', initAboutHover);
+  safe('cursor hint', initCursorHint);
   safe('clock', initClock);
   safe('menu', initMenu);
 
@@ -127,9 +131,12 @@ async function boot() {
   // paint so a resize during boot and one after it take the same path.
   // Components registered their own work on top of it (grain images, row
   // geometry, the lab cluster); the forced variant serves late fonts.
+  let aboutLines = null;
+
   const relayoutNow = initLayout(() => {
     applyScale();
     relayoutType();
+    if (aboutLines) aboutLines();
     lineReveals();
     renderGrainText();
   });
@@ -139,6 +146,10 @@ async function boot() {
 
   safe('scale', applyScale);
   safe('type', relayoutType);
+
+  // after the type pass and with the real face: the about copy is split into
+  // words per rendered line here, and again whenever the viewport changes
+  aboutLines = safe('about lines', initAboutLines);
 
   // the hidden states have to exist while the curtain still covers the page,
   // otherwise the first thing the page does is show its finished layout and
@@ -164,11 +175,15 @@ async function boot() {
 
   safe('header', initHeader);
   safe('hero', initHero);
-  safe('scroll blur', initScrollBlur);
 
   ScrollTrigger.refresh();
   // last on every resize: every trigger measures the finished layout
   onLayout(() => ScrollTrigger.refresh());
+
+  // pictures that land after boot can still change the page height; one
+  // refresh once everything has loaded keeps every trigger honest
+  if (document.readyState === 'complete') ScrollTrigger.refresh();
+  else window.addEventListener('load', () => ScrollTrigger.refresh(), { once: true });
 
   if (fontTimedOut && document.fonts && document.fonts.ready) {
     document.fonts.ready.then(() => safe('late fonts', relayoutNow));
@@ -194,3 +209,4 @@ boot().catch((error) => {
   if (typeof window.__loaderDismiss === 'function') window.__loaderDismiss();
   revealFallback();
 });
+

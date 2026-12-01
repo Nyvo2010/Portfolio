@@ -6,7 +6,13 @@ export const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)
 
 const timelines = new Map();
 const lineTriggers = [];
+const softTriggers = [];
 let heroPlayed = false;
+
+function clearSoftTriggers() {
+  softTriggers.forEach((trigger) => trigger.kill());
+  softTriggers.length = 0;
+}
 
 function buildTimeline(el) {
   const lines = [...el.querySelectorAll('.ln__i')];
@@ -92,26 +98,64 @@ export function playHero() {
 export function softReveals() {
   if (reduced()) return;
 
-  gsap.utils.toArray('[data-rise]').forEach((el) => {
+  clearSoftTriggers();
+
+  // Paused timelines with an explicit in-view check, mirroring lineReveals:
+  // elements already in the reading zone show immediately instead of waiting
+  // for a trigger that a refresh does not replay, and below-fold elements
+  // start hidden and play on enter.
+  document.querySelectorAll('[data-rise]').forEach((el) => {
     if (el.closest('[data-split]')) return;
-    gsap.from(el, {
+
+    const timeline = gsap.timeline({ paused: true });
+    timeline.from(el, {
       y: DIST.rise,
       opacity: 0,
       duration: forTravel(DIST.rise),
       ease: EASE.out,
-      scrollTrigger: { trigger: el, start: 'top 94%', toggleActions: 'play reverse play reverse' },
+      clearProps: 'opacity,transform',
     });
+
+    const shown = el.getBoundingClientRect().top < window.innerHeight * 0.92;
+    timeline.progress(shown ? 1 : 0);
+
+    softTriggers.push(
+      ScrollTrigger.create({
+        trigger: el,
+        start: 'top 94%',
+        toggleActions: 'play reverse play reverse',
+        animation: timeline,
+      }),
+    );
   });
 
-  gsap.utils.toArray('[data-rows]').forEach((list) => {
-    gsap.from(list.querySelectorAll('.row'), {
+  document.querySelectorAll('[data-rows]').forEach((list) => {
+    const rows = list.querySelectorAll('.row');
+    if (!rows.length) return;
+
+    const timeline = gsap.timeline({ paused: true });
+    timeline.from(rows, {
       y: DIST.row,
       opacity: 0,
       duration: forTravel(DIST.row),
       stagger: STAGGER.row,
       ease: EASE.out,
-      scrollTrigger: { trigger: list, start: 'top 88%', toggleActions: 'play reverse play reverse' },
+      // hand opacity back to the stylesheet once the reveal is done, so the
+      // hover dim can take over instead of fighting an inline value
+      clearProps: 'opacity',
     });
+
+    const shown = list.getBoundingClientRect().top < window.innerHeight * 0.88;
+    timeline.progress(shown ? 1 : 0);
+
+    softTriggers.push(
+      ScrollTrigger.create({
+        trigger: list,
+        start: 'top 88%',
+        toggleActions: 'play reverse play reverse',
+        animation: timeline,
+      }),
+    );
   });
 }
 

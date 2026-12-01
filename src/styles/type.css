@@ -15,12 +15,15 @@
   color: var(--fg);
 }
 
-/* Figma marks only the hero, the about copy and the closing CTA as justified */
-.display--justify,
-.lead {
+/* Figma marks only the hero and the closing CTA as justified; about copy hangs left */
+.display--justify {
   text-align: justify;
   text-justify: inter-word;
   hyphens: none;
+}
+
+.lead {
+  text-align: left;
 }
 
 /* Inter 800 / 60 / 72 / -1.8, justified */
@@ -79,8 +82,7 @@
 }
 
 /* every line but the last keeps the justification of the paragraph */
-.display--justify.is-split .ln:not(:last-child) .ln__i,
-.lead.is-split .ln:not(:last-child) .ln__i {
+.display--justify.is-split .ln:not(:last-child) .ln__i {
   text-align-last: justify;
   text-justify: inter-word;
 }

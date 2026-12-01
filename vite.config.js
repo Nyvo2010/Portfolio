@@ -1,11 +1,22 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
+
+const ROOT = path.dirname(fileURLToPath(import.meta.url));
 
 const LAB_DIR = 'public/assets/lab';
 const LAB_MANIFEST = 'virtual:lab-manifest';
 const LAB_MANIFEST_ID = `\0${LAB_MANIFEST}`;
 const IMAGE = /\.(avif|gif|jpe?g|png|webp)$/i;
+
+const PROJECT_DIR = 'content/projects';
+const PROJECT_PAGES = 'projects';
+const PROJECT_TEMPLATE = 'projects/_page.html';
+const PROJECT_MANIFEST = 'virtual:project-pages';
+const PROJECT_MANIFEST_ID = `\0${PROJECT_MANIFEST}`;
+/** Only pages that carry this marker are ever deleted. */
+const GENERATED = 'generated: content/projects';
 
 /**
  * The lab canvas shows every image in public/assets/lab. Exposing the folder
@@ -52,6 +63,177 @@ function labManifest() {
       };
 
       server.watcher.on('add', refresh);
+      server.watcher.on('unlink', refresh);
+    },
+  };
+}
+
+/* ---------------- project pages ---------------- */
+
+const escapeHtml = (value = '') =>
+  String(value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+
+/** Every content/projects/*.json is a page. Nothing else is listed by hand. */
+function readProjects(root) {
+  const dir = path.join(root, PROJECT_DIR);
+  let files = [];
+
+  try {
+    files = fs.readdirSync(dir).filter((name) => name.endsWith('.json'));
+  } catch {
+    return [];
+  }
+
+  return files
+    .sort((a, b) => a.localeCompare(b))
+    .map((file) => {
+      try {
+        const data = JSON.parse(fs.readFileSync(path.join(dir, file), 'utf8'));
+        const slug = String(data.slug || path.basename(file, '.json')).trim();
+        if (!slug || !data.name || !data.image) {
+          throw new Error('"name", "image" and "slug" are required');
+        }
+        return { ...data, slug };
+      } catch (error) {
+        console.error(`[projects] ${file}: ${error.message}`);
+        return null;
+      }
+    })
+    .filter(Boolean);
+}
+
+function renderProjectPage(template, project) {
+  const gallery = (project.gallery || [])
+    .map(
+      (shot) => `<figure class="project-shot">
+            <img src="${escapeHtml(shot.src)}" alt="${escapeHtml(shot.alt)}"${
+              shot.w && shot.h ? ` width="${shot.w}" height="${shot.h}"` : ''
+            } loading="lazy" decoding="async" />
+          </figure>`,
+    )
+    .join('\n');
+
+  const body = (project.body || [])
+    .map((paragraph) => `            <p class="project-copy__p">${escapeHtml(paragraph)}</p>`)
+    .join('\n');
+
+  const values = {
+    name: escapeHtml(project.name),
+    desc: escapeHtml(project.desc || ''),
+    slug: escapeHtml(project.slug),
+    image: escapeHtml(project.image),
+    imageAlt: escapeHtml(project.imageAlt || project.name),
+    imageSize:
+      project.imageW && project.imageH
+        ? `width="${Number(project.imageW)}" height="${Number(project.imageH)}"`
+        : '',
+    gallery,
+    body,
+  };
+
+  return template.replace(/\{\{\s*([a-zA-Z]+)\s*\}\}/g, (match, key) =>
+    key in values ? values[key] : match,
+  );
+}
+
+/**
+ * Writes one page per JSON, from the shared template, and removes pages whose
+ * JSON is gone. Runs when the config is read (dev and build), so a fresh clone
+ * or CI checkout needs nothing but the JSON files.
+ */
+function writeProjectPages(root) {
+  const projects = readProjects(root);
+
+  let template = '';
+  try {
+    template = fs.readFileSync(path.join(root, PROJECT_TEMPLATE), 'utf8');
+  } catch {
+    return projects;
+  }
+
+  const out = path.join(root, PROJECT_PAGES);
+  fs.mkdirSync(out, { recursive: true });
+
+  const live = new Set(projects.map((project) => project.slug));
+  fs.readdirSync(out, { withFileTypes: true }).forEach((entry) => {
+    if (!entry.isDirectory() || live.has(entry.name)) return;
+
+    const page = path.join(out, entry.name, 'index.html');
+    try {
+      if (!fs.readFileSync(page, 'utf8').includes(GENERATED)) return;
+    } catch {
+      return;
+    }
+    fs.rmSync(path.join(out, entry.name), { recursive: true, force: true });
+  });
+
+  projects.forEach((project) => {
+    const dir = path.join(out, project.slug);
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, 'index.html'), renderProjectPage(template, project));
+  });
+
+  return projects;
+}
+
+/**
+ * The homepage rows learn their project URL from the same folder, so adding a
+ * JSON is enough to link an existing row to its page.
+ */
+function projectPages() {
+  let root = ROOT;
+
+  return {
+    name: 'project-pages',
+    configResolved(config) {
+      root = config.root;
+    },
+    resolveId(id) {
+      return id === PROJECT_MANIFEST ? PROJECT_MANIFEST_ID : null;
+    },
+    load(id) {
+      if (id !== PROJECT_MANIFEST_ID) return null;
+
+      const pages = readProjects(root).map(({ slug, name, desc, date, image }) => ({
+        slug,
+        name,
+        desc,
+        date,
+        image,
+      }));
+
+      return [
+        `export const pages = ${JSON.stringify(pages)};`,
+        `const byName = pages.reduce((map, page) => {`,
+        `  map[page.name.trim().toLowerCase()] = page.slug;`,
+        `  return map;`,
+        `}, {});`,
+        `export function projectHref(name) {`,
+        `  const slug = byName[String(name || '').trim().toLowerCase()];`,
+        `  return slug ? '/projects/' + slug + '/' : null;`,
+        `}`,
+      ].join('\n');
+    },
+    configureServer(server) {
+      const dir = path.join(root, PROJECT_DIR);
+      const template = path.join(root, PROJECT_TEMPLATE);
+      server.watcher.add(dir);
+      server.watcher.add(template);
+
+      const refresh = (file) => {
+        if (file !== template && (path.dirname(file) !== dir || !file.endsWith('.json'))) return;
+        writeProjectPages(root);
+        const mod = server.moduleGraph.getModuleById(PROJECT_MANIFEST_ID);
+        if (mod) server.moduleGraph.invalidateModule(mod);
+        server.ws.send({ type: 'full-reload' });
+      };
+
+      server.watcher.on('add', refresh);
+      server.watcher.on('change', refresh);
       server.watcher.on('unlink', refresh);
     },
   };
@@ -150,20 +332,27 @@ function notFoundPage() {
   };
 }
 
-export default defineConfig({
-  plugins: [labManifest(), notFoundPage()],
-  build: {
-    // Vite 8 defaults to Baseline 2026 (Safari 16.4+). The site should parse
-    // and boot on older iPhones, Android webviews and office browsers too, so
-    // optional chaining / nullish assignment are lowered to ES2018 syntax.
-    target: ['es2018', 'safari13'],
-    cssTarget: 'safari13',
-    rollupOptions: {
-      input: {
-        main: 'index.html',
-        labs: 'labs/index.html',
-        notFound: '404.html',
+export default defineConfig(() => {
+  const projects = writeProjectPages(ROOT);
+
+  return {
+    plugins: [labManifest(), projectPages(), notFoundPage()],
+    build: {
+      target: ['es2018', 'safari13'],
+      cssTarget: 'safari13',
+      rollupOptions: {
+        input: {
+          main: 'index.html',
+          labs: 'labs/index.html',
+          notFound: '404.html',
+          ...Object.fromEntries(
+            projects.map((project) => [
+              `project-${project.slug}`,
+              `${PROJECT_PAGES}/${project.slug}/index.html`,
+            ]),
+          ),
+        },
       },
     },
-  },
+  };
 });

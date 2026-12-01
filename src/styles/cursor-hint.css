@@ -1,0 +1,30 @@
+/* trails the cursor over clickable project rows and lab plates. The blend
+   inverts whatever sits behind the words, the way the row highlight does. */
+.cursor-hint {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 65;
+  font-size: var(--body);
+  line-height: var(--body-lh);
+  letter-spacing: -0.07em;
+  white-space: nowrap;
+  color: var(--fg);
+  mix-blend-mode: difference;
+  pointer-events: none;
+  opacity: 0;
+  will-change: transform, opacity;
+}
+
+/* no cursor to follow on a touch screen */
+@media (hover: none) {
+  .cursor-hint {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cursor-hint {
+    will-change: auto;
+  }
+}

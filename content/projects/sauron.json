@@ -1,0 +1,35 @@
+{
+  "slug": "sauron",
+  "name": "Sauron",
+  "desc": "Forest fire detection drone as a school project",
+  "date": "08.09.26",
+  "image": "/assets/projects/sauron.webp",
+  "imageAlt": "The Sauron drone in flight between trees, with a power pylon behind it",
+  "imageW": 1200,
+  "imageH": 758,
+  "gallery": [
+    {
+      "src": "/assets/projects/sauron/drone-over-field.webp",
+      "alt": "The drone hovering low over a grass field, with three trees and power lines behind it",
+      "w": 1800,
+      "h": 1350
+    },
+    {
+      "src": "/assets/projects/sauron/controller-and-code.webp",
+      "alt": "Hands on the controller on a desk, with the laptop running the Sauron detection code beside it",
+      "w": 1350,
+      "h": 1800
+    },
+    {
+      "src": "/assets/projects/sauron/flying-the-drone.webp",
+      "alt": "Flying the drone in an open field, wind turbines along the horizon",
+      "w": 1800,
+      "h": 1251
+    }
+  ],
+  "body": [
+    "Sauron is a drone we built for our high-school PWS. It carries an infrared camera that can detect heat sources.",
+    "My algorithm processes the thermal images, filters out irrelevant data and calculates the position of possible forest fires.",
+    "The electronics, software and detection system were all designed and assembled from scratch."
+  ]
+}

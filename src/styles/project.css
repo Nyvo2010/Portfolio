@@ -1,0 +1,100 @@
+/* ================================================================
+   project page (generated from content/projects/*.json)
+   hero: title left, description right, the main shot runs under them
+   and past the fold; below it, five columns of uncropped shots and a
+   sticky copy column one gutter to their right
+   ================================================================ */
+
+.project-hero {
+  display: flex;
+  flex-direction: column;
+  /* the hero sits well below the header, not right under it */
+  padding-top: calc(400 * var(--s));
+}
+
+.project-hero__head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: calc(40 * var(--s));
+}
+
+.project-hero__title {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* Figma: the description is a small block hanging on the right, its bottom
+   edge on the baseline of the display title */
+.project-hero__desc {
+  flex: 0 0 calc(420 * var(--s));
+  padding-bottom: calc(8 * var(--s));
+  text-align: right;
+}
+
+/* the shot starts inside the hero and carries on below the fold */
+.project-hero__media {
+  margin-top: calc(44 * var(--s));
+}
+
+/* the hero has no bottom padding of its own: the body's top padding is the
+   same value as the gallery gap, so every image on the page is spaced alike */
+
+.project-hero__media img {
+  width: 100%;
+  height: auto;
+}
+
+/* ---------- gallery + sticky copy ---------- */
+
+.project-body {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  column-gap: var(--gap);
+  align-items: start;
+  padding-top: calc(30 * var(--s));
+  padding-bottom: calc(120 * var(--s));
+}
+
+/* five of the twelve columns, shots at their own aspect ratio, never cropped */
+.project-gallery {
+  grid-column: 1 / 6;
+  display: flex;
+  flex-direction: column;
+  gap: calc(30 * var(--s));
+}
+
+.project-shot img {
+  width: 100%;
+  height: auto;
+}
+
+/* one gutter past the gallery: columns 6 to 9 */
+.project-copy {
+  grid-column: 6 / 10;
+  /* the row is as tall as the gallery */
+  align-self: stretch;
+  /* the copy hangs at the bottom of that row: the sticky bottom inset pulls it
+     up to the bottom of the screen while the gallery passes, and lets it come
+     to rest level with the last shot */
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+
+.project-copy__inner {
+  /* rides the bottom of the screen while the gallery scrolls past, then comes
+     to rest once its bottom reaches the bottom of the last shot */
+  position: sticky;
+  bottom: calc(60 * var(--s));
+  display: flex;
+  flex-direction: column;
+  gap: calc(20 * var(--s));
+}
+
+.project-copy__p {
+  font-size: var(--body);
+  line-height: 1.45;
+  letter-spacing: -0.045em;
+  color: rgba(243, 243, 243, 0.82);
+}

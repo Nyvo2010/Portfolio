@@ -1,0 +1,231 @@
+<!doctype html>
+<!-- generated: content/projects — edit projects/_page.html, not this file -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>{{name}} — Nyvo</title>
+    <meta name="description" content="{{desc}}" />
+    <meta name="theme-color" content="#0c0c0c" />
+    <meta property="og:title" content="{{name}} — Nyvo" />
+    <meta property="og:description" content="{{desc}}" />
+    <meta property="og:type" content="article" />
+    <meta property="og:image" content="{{image}}" />
+    <meta name="color-scheme" content="dark" />
+    <!-- critical paint: the loader must cover the page before the bundle arrives -->
+    <style>
+      html {
+        background: #0c0c0c;
+      }
+      body {
+        margin: 0;
+        background: #0c0c0c;
+        color: #f3f3f3;
+        font-family: 'Inter Variable', 'Inter', system-ui, -apple-system, sans-serif;
+        font-weight: 500;
+      }
+      .loader {
+        position: fixed;
+        inset: 0;
+        z-index: 200;
+        display: grid;
+        place-items: center;
+        background: #0c0c0c;
+        font-family: 'Inter Variable', 'Inter', system-ui, -apple-system, sans-serif;
+        font-weight: 500;
+        font-size: 14px;
+        letter-spacing: -0.02em;
+        font-variant-numeric: tabular-nums;
+      }
+      /* arriving from another page: the curtain already read 100% */
+      html[data-page-arrival] .loader__pct {
+        visibility: hidden;
+      }
+    </style>
+    <noscript>
+      <style>
+        [data-loader] {
+          display: none !important;
+        }
+      </style>
+    </noscript>
+    <link rel="icon" type="image/png" sizes="512x512" href="/favicon.png" />
+    <link rel="apple-touch-icon" href="/favicon.png" />
+  </head>
+  <body>
+    <div class="loader" data-loader aria-hidden="true">
+      <span class="loader__pct" data-loader-pct>0%</span>
+    </div>
+    <script>
+      /* The count starts from markup, so the curtain never sits at 0% while the
+         bundle is still parsing; the bundle only finishes it off.
+         The timings mirror LOAD in src/lib/motion.js (0.9s to 94%, then a 0.2s
+         tail to 100%), so every page counts on the same curve.
+         The failsafe matters more than the count: an old browser that cannot
+         parse the module, a blocked script or an early runtime error must never
+         leave a fixed curtain over the whole page. */
+      (function () {
+        var root = document.documentElement;
+        var loader = document.querySelector('[data-loader]');
+        var label = document.querySelector('[data-loader-pct]');
+        var arriving = false;
+
+        /* keep in sync with src/components/page-transition.js: the destination
+           marks itself before its first paint, so the curtain the previous page
+           raised is the first thing this document shows */
+        try {
+          arriving = sessionStorage.getItem('nyvo:page-arrival') === '1';
+        } catch (error) {}
+        if (arriving) root.setAttribute('data-page-arrival', '1');
+
+        var value = 0;
+        var done = false;
+        var raf = 0;
+
+        function draw(next) {
+          value = next;
+          if (label) label.textContent = Math.round(next) + '%';
+        }
+
+        function to(target, ms) {
+          if (raf) cancelAnimationFrame(raf);
+          var from = value;
+          var start = performance.now();
+          (function step(now) {
+            var t = Math.min(1, (now - start) / ms);
+            draw(from + (target - from) * (1 - Math.pow(1 - t, 3)));
+            if (t < 1) raf = requestAnimationFrame(step);
+            else raf = 0;
+          })(start);
+        }
+
+        function dismiss() {
+          if (done) return;
+          done = true;
+          if (raf) cancelAnimationFrame(raf);
+          draw(100);
+          if (!loader || !loader.parentNode) return;
+          loader.style.transition = 'opacity 140ms linear';
+          loader.style.opacity = '0';
+          setTimeout(function () {
+            if (loader.parentNode) loader.parentNode.removeChild(loader);
+          }, 160);
+        }
+
+        window.__loaderFinish = function () {
+          if (done) return;
+          if (value >= 99.5) {
+            draw(100);
+            return;
+          }
+          to(100, 200);
+        };
+        window.__loaderDismiss = dismiss;
+
+        if (arriving) {
+          draw(100);
+        } else {
+          var started = performance.now();
+          (function climb(now) {
+            var t = Math.min(1, (now - started) / 900);
+            draw((1 - Math.pow(1 - t, 3)) * 94);
+            if (t < 1) raf = requestAnimationFrame(climb);
+            else raf = 0;
+          })(started);
+        }
+
+        /* the module normally removes it in well under a second */
+        setTimeout(dismiss, 8000);
+        window.addEventListener('error', dismiss);
+        window.addEventListener('unhandledrejection', dismiss);
+      })();
+    </script>
+
+    <header class="header" data-header>
+      <div class="header__inner">
+        <a class="brand hbtn" href="/">N.</a>
+        <p class="header__loc">Netherlands<span class="loc__time" data-time>00:00</span></p>
+        <nav class="header__nav link-group" aria-label="Primary" data-nav></nav>
+        <div class="header__social link-group" data-social-list="header"></div>
+      </div>
+    </header>
+
+    <button
+      class="menu-toggle"
+      type="button"
+      data-menu-toggle
+      aria-expanded="false"
+      aria-controls="menu"
+      aria-label="Menu"
+    >
+      <span class="menu-toggle__bar" aria-hidden="true"></span>
+      <span class="menu-toggle__bar" aria-hidden="true"></span>
+    </button>
+
+    <div class="menu" id="menu" data-menu aria-hidden="true">
+      <a class="brand menu__brand" href="/">N.</a>
+      <nav class="menu__nav" aria-label="Menu" data-menu-nav></nav>
+      <div class="menu__foot">
+        <div class="menu__social link-group" data-menu-social></div>
+      </div>
+    </div>
+
+    <main id="top" class="project" data-project="{{slug}}">
+      <section class="project-hero frame">
+        <div class="project-hero__head">
+          <h1 class="display project-hero__title" data-split data-grain="6">{{name}}</h1>
+          <p class="micro project-hero__desc">{{desc}}</p>
+        </div>
+        <figure class="project-hero__media">
+          <img
+            src="{{image}}"
+            alt="{{imageAlt}}"
+            {{imageSize}}
+            fetchpriority="high"
+            decoding="async"
+          />
+        </figure>
+      </section>
+
+      <section class="project-body frame" aria-label="Project gallery">
+        <div class="project-gallery">
+          {{gallery}}
+        </div>
+        <div class="project-copy">
+          <div class="project-copy__inner">
+            {{body}}
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer frame" data-footer>
+      <div class="footer__top grid">
+        <p class="micro footer__label" data-rise>. CTA</p>
+        <div class="footer__meta" data-rise>
+          <p>Netherlands<span class="loc__time" data-time>00:00</span></p>
+          <p data-status>Most likely building something</p>
+        </div>
+        <nav class="footer__nav link-group" aria-label="Footer" data-footer-nav></nav>
+        <div class="footer__social link-group" data-social-list="footer"></div>
+      </div>
+
+      <div class="footer__bottom">
+        <div class="footer__stage">
+          <div class="rise">
+            <div>
+              <a class="display display--justify footer__cta" href="#" data-mail data-split data-grain="6">
+                You've made it this far, say hello?
+              </a>
+            </div>
+          </div>
+          <div class="footer__foot">
+            <a class="hbtn" href="#top">Scroll up ↑</a>
+          </div>
+        </div>
+      </div>
+    </footer>
+
+    <script type="module" src="/src/project.js"></script>
+  </body>
+</html>

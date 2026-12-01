@@ -35,5 +35,8 @@ Thumbs.db
 .env.*
 !.env.example
 
+# generated project pages (source: content/projects/*.json + projects/_page.html)
+/projects/*/index.html
+
 # local tool output
 .local/

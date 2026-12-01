@@ -57,7 +57,7 @@ button {
   --display: calc(130 * var(--s));
   --display-lh: calc(110 * var(--s));
 
-  --lead: calc(60 * var(--s));
+  --lead: calc(72 * var(--s));
 
   --stack-gap: calc(420 * var(--s));
 

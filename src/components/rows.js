@@ -13,6 +13,7 @@ import { DUR, EASE } from '../lib/motion.js';
 import { env, whenIdle } from '../lib/env.js';
 import { onLayout } from '../lib/layout.js';
 import { projects, stack } from '../data.js';
+import { projectHref } from 'virtual:project-pages';
 
 const ICONS = {
   vscode: { path: vsCodePath },
@@ -46,13 +47,17 @@ function mediaFor(item, kind) {
 
 function build(root, items, kind) {
   root.innerHTML = items
-    .map(
-      (item, index) => `<div class="row" tabindex="0" data-index="${index}" aria-label="${item.name}">
+    .map((item, index) => {
+      // a project with a content/projects/*.json page links to it
+      const href = kind === 'projects' ? projectHref(item.name) : null;
+      const tag = href ? 'a' : 'div';
+      const link = href ? ` href="${href}"` : ' tabindex="0"';
+      return `<${tag} class="row" data-index="${index}"${link} aria-label="${item.name}">
         <span class="row__name">${item.name}</span>
         <span class="row__desc">${item.desc}</span>
         ${kind === 'projects' ? `<span class="row__date">${item.date}</span>` : ''}
-      </div>`,
-    )
+      </${tag}>`;
+    })
     .join('');
 
   const hint = document.createElement('span');
@@ -121,6 +126,7 @@ function interact(root, items, kind, box, media) {
     if (!open) return;
     open = false;
     current = -1;
+    rows.forEach((row) => row.classList.remove('is-active'));
     // the highlight lingers on its way out: a fast fade read as a flicker
     gsap.to(box, { opacity: 0, duration: DUR.slow, ease: EASE.in, overwrite: 'auto' });
     gsap.to(media, { opacity: 0, duration: DUR.fast, ease: EASE.in, overwrite: 'auto' });
@@ -211,6 +217,7 @@ function interact(root, items, kind, box, media) {
 
     if (changed) {
       current = index;
+      rows.forEach((item, i) => item.classList.toggle('is-active', i === index));
       const { y, height } = boxRect(row);
 
       boxY(y);

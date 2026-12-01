@@ -1,0 +1,105 @@
+import '@fontsource-variable/inter';
+
+import './styles/index.css';
+
+import { gsap } from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
+
+import { initLoader } from './components/loader.js';
+import { initClock } from './components/clock.js';
+import { initLinks } from './components/links.js';
+import { initMenu } from './components/menu.js';
+import { initPageTransition } from './components/page-transition.js';
+import { initHeader } from './components/header.js';
+import { initScale } from './lib/scale.js';
+import { initLayout, onLayout } from './lib/layout.js';
+import { lineReveals, softReveals, introHeader } from './lib/reveal.js';
+import { splitLines, unsplit } from './lib/split.js';
+import { initGrainText, renderGrainText } from './lib/grain-text.js';
+import { nextFrame, wait } from './lib/env.js';
+
+gsap.registerPlugin(ScrollTrigger);
+
+// Same reasoning as the homepage: a phone's URL bar sliding away is not a
+// relayout, and treating it as one was the biggest source of mobile jank.
+ScrollTrigger.config({ ignoreMobileResize: true });
+
+const applyScale = initScale();
+const mobile = window.matchMedia('(max-width: 860px)');
+const SPLIT = '[data-split]';
+
+function splitAll() {
+  document.querySelectorAll(SPLIT).forEach((el) => {
+    // a phone has no width for one element per rendered line
+    if (mobile.matches) unsplit(el);
+    else splitLines(el);
+  });
+}
+
+/** Back to plain text, then split again: the order every path shares. */
+function relayoutType() {
+  document.querySelectorAll(SPLIT).forEach((el) => unsplit(el));
+  splitAll();
+}
+
+function safe(label, fn) {
+  try {
+    return fn();
+  } catch (error) {
+    console.error(`[project] ${label}`, error);
+    return undefined;
+  }
+}
+
+async function boot() {
+  safe('links', initLinks);
+  safe('page transition', initPageTransition);
+  safe('clock', initClock);
+  safe('menu', initMenu);
+
+  initLayout(() => {
+    applyScale();
+    relayoutType();
+    lineReveals();
+    renderGrainText();
+  });
+
+  safe('scale', applyScale);
+  safe('type', relayoutType);
+
+  // the title is measured against the real face, not the fallback
+  if (document.fonts && document.fonts.ready) {
+    await Promise.race([document.fonts.ready, wait(2000)]);
+  }
+  safe('type', relayoutType);
+
+  safe('line reveals', lineReveals);
+  safe('soft reveals', softReveals);
+
+  await nextFrame();
+
+  try {
+    // painted before the curtain lifts, so plain text never swaps to grain
+    // in front of the visitor
+    await initGrainText('[data-grain]');
+  } catch (error) {
+    console.error('[project] grain', error);
+  }
+
+  await initLoader(introHeader);
+
+  safe('header', initHeader);
+
+  ScrollTrigger.refresh();
+  onLayout(() => ScrollTrigger.refresh());
+
+  // the gallery images can still settle after boot
+  if (document.readyState === 'complete') ScrollTrigger.refresh();
+  else window.addEventListener('load', () => ScrollTrigger.refresh(), { once: true });
+}
+
+boot().catch((error) => {
+  console.error('[project] boot', error);
+  if (typeof window.__loaderDismiss === 'function') window.__loaderDismiss();
+});
+

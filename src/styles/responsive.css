@@ -141,7 +141,7 @@
   .about__body {
     max-width: none;
     margin-top: 0;
-    text-indent: 2.6em;
+    text-indent: 4em;
   }
 
   .about__portrait {
@@ -202,5 +202,90 @@
 
   .footer__social {
     grid-column: 7 / 13;
+  }
+
+  /* about page: stack every region into the single readable column */
+  .about-page__label {
+    grid-column: 1 / 13;
+    margin-bottom: calc(16 * var(--s));
+  }
+
+  .about-page__title {
+    grid-column: 1 / 13;
+  }
+
+  .about-page__lead {
+    grid-column: 1 / 13;
+    margin-top: calc(28 * var(--s));
+    text-indent: 2.6em;
+  }
+
+  .about-story__portrait,
+  .about-story__copy,
+  .about-facts {
+    grid-column: 1 / 13;
+  }
+
+  .about-story__copy {
+    margin-top: calc(40 * var(--s));
+  }
+
+  .about-facts li {
+    grid-template-columns: 1fr auto;
+  }
+
+  .about-page__item:nth-of-type(1),
+  .about-page__item:nth-of-type(2) {
+    grid-column: 1 / 13;
+    margin-top: calc(24 * var(--s));
+  }
+
+  .about-page__item:nth-of-type(1) {
+    margin-top: calc(40 * var(--s));
+  }
+
+  /* project page: the hero is a stack, and the shots and the copy read in one
+     column with no sticky behaviour to fight the scroll */
+  .project-hero {
+    padding-top: calc(320 * var(--s));
+  }
+
+  .project-hero__head {
+    display: block;
+  }
+
+  .project-hero__desc {
+    width: 100%;
+    margin-top: calc(20 * var(--s));
+    padding-bottom: 0;
+    text-align: left;
+  }
+
+  .project-hero__media {
+    margin-top: calc(36 * var(--s));
+  }
+
+  .project-body {
+    display: block;
+    /* the same gap the shots have between them */
+    padding-top: calc(24 * var(--s));
+    padding-bottom: calc(120 * var(--s));
+  }
+
+  .project-gallery {
+    display: block;
+  }
+
+  .project-shot + .project-shot {
+    margin-top: calc(24 * var(--s));
+  }
+
+  .project-copy {
+    display: block;
+    margin-top: calc(48 * var(--s));
+  }
+
+  .project-copy__inner {
+    position: static;
   }
 }
