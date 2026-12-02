@@ -67,7 +67,7 @@ function build(root, items, kind) {
       // a project with a content/projects/*.json page links to it
       const href = kind === 'projects' ? projectHref(item.name) : null;
       const tag = href ? 'a' : 'div';
-      const link = href ? ` href="${href}"` : ' tabindex="0"';
+      const link = href ? ` href="${href}"` : '';
       return `<${tag} class="row" data-index="${index}"${link} aria-label="${item.name}">
         <span class="row__name">${item.name}</span>
         <span class="row__desc">${item.desc}</span>

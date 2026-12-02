@@ -30,20 +30,20 @@ import {
   whenScrollSettled,
 } from './env.js';
 
-export const SIGMAS = [0, 2, 4, 6, 8]; // blur levels @ 2576px reference
+const SIGMAS = [0, 2, 4, 6, 8]; // blur levels @ 2576px reference
 // Flat through the first share of the block, then a steep exponential rise.
 // RAMP_START moves where the blur begins, CURVE decides how hard it lands at
 // the edge; the two are independent.
 const CURVE = 4.2;
 const RAMP_START = 0.3;
 const DEAD = 0.03; // dead zone keeps the sharp corner properly sharp
-export const GRAIN = 2.7; // grain contrast (higher = harder grain)
-export const GRAIN_AMOUNT = 0.31; // 0 = no texture, 1 = full texture
-export const REFERENCE_WIDTH = 2576;
+const GRAIN = 2.7; // grain contrast (higher = harder grain)
+const GRAIN_AMOUNT = 0.31; // 0 = no texture, 1 = full texture
+const REFERENCE_WIDTH = 2576;
 const TEXT_VALUE = 243; // #f3f3f3, the site foreground
 // The blur is part of the signature, but 85% of it is enough. The ramps, the
 // pointer crossfade and the grain are untouched: only the sigma scale drops.
-export const BLUR_SCALE = 0.85;
+const BLUR_SCALE = 0.85;
 // A phone paints a heading as one block canvas, so the softened corners read
 // stronger there than on the desktop line-by-line version. Headings keep 70%
 // of the blur at that width; the ramp, crossfade and grain stay untouched.
@@ -806,8 +806,6 @@ function visibleItems() {
   return items;
 }
 
-const HOVER_FINE = '(hover: hover) and (pointer: fine)';
-
 // A large hero is several megapixels of blending; a hard budget per frame keeps
 // the effect from ever becoming the reason the page drops a frame. Canvases are
 // picked up by the next frame, so the whole block still lands on the target.
@@ -976,12 +974,7 @@ export async function initGrainText(selector = '[data-grain]') {
     }
   }
 
-  if (
-    !pointerBound &&
-    !prefersReducedMotion() &&
-    isFinePointer() &&
-    window.matchMedia(HOVER_FINE).matches
-  ) {
+  if (!pointerBound && !prefersReducedMotion() && isFinePointer()) {
     pointerBound = true;
     window.addEventListener('pointermove', onPointerMove, { passive: true });
     window.addEventListener('scroll', onScroll, { passive: true });

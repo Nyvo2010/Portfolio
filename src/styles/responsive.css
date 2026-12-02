@@ -152,11 +152,6 @@
     text-indent: 1.2em;
   }
 
-  .about__portrait {
-    width: 100%;
-    margin-top: calc(72 * var(--s));
-  }
-
   /* the Figma footer block is a desktop proportion; on phones it becomes a
      simple stack: label, meta, the two link groups on one row, then the CTA */
   .footer {
@@ -210,46 +205,6 @@
 
   .footer__social {
     grid-column: 7 / 13;
-  }
-
-  /* about page: stack every region into the single readable column */
-  .about-page__label {
-    grid-column: 1 / 13;
-    margin-bottom: calc(16 * var(--s));
-  }
-
-  .about-page__title {
-    grid-column: 1 / 13;
-  }
-
-  .about-page__lead {
-    grid-column: 1 / 13;
-    margin-top: calc(28 * var(--s));
-    text-indent: 1.2em;
-  }
-
-  .about-story__portrait,
-  .about-story__copy,
-  .about-facts {
-    grid-column: 1 / 13;
-  }
-
-  .about-story__copy {
-    margin-top: calc(40 * var(--s));
-  }
-
-  .about-facts li {
-    grid-template-columns: 1fr auto;
-  }
-
-  .about-page__item:nth-of-type(1),
-  .about-page__item:nth-of-type(2) {
-    grid-column: 1 / 13;
-    margin-top: calc(24 * var(--s));
-  }
-
-  .about-page__item:nth-of-type(1) {
-    margin-top: calc(40 * var(--s));
   }
 
   /* project page: the hero is a stack, and the shots and the copy read in one

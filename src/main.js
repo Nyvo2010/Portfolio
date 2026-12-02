@@ -23,7 +23,6 @@ import { lineReveals, softReveals, heroIntro } from './lib/reveal.js';
 import { initLayout, onLayout } from './lib/layout.js';
 import { splitGroup, unsplit } from './lib/split.js';
 import { initGrainText, renderGrainText } from './lib/grain-text.js';
-import { initGrainImages } from './lib/grain-image.js';
 import { nextFrame } from './lib/env.js';
 
 gsap.registerPlugin(ScrollTrigger);
@@ -168,8 +167,6 @@ async function boot() {
   } catch (error) {
     console.error('[portfolio] grain', error);
   }
-
-  safe('grain image', initGrainImages);
 
   // the hero plays as the curtain lifts, not after it has gone
   await initLoader(heroIntro);

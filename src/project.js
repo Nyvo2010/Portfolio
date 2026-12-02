@@ -91,7 +91,6 @@ async function boot() {
   });
 
   safe('scale', applyScale);
-  safe('type', relayoutType);
 
   // the title is measured against the real face, not the fallback
   if (document.fonts && document.fonts.ready) {

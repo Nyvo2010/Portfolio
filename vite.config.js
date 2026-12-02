@@ -152,11 +152,6 @@ function renderProjectPage(template, project) {
     desc: escapeHtml(project.desc || ''),
     slug: escapeHtml(project.slug),
     image: escapeHtml(project.image),
-    imageAlt: escapeHtml(project.imageAlt || project.name),
-    imageSize:
-      project.imageW && project.imageH
-        ? `width="${Number(project.imageW)}" height="${Number(project.imageH)}"`
-        : '',
     hero,
     gallery,
     body,
