@@ -21,13 +21,21 @@
      that column: the line at the column's start, and the line where the gutter
      begins one --gap later. Every column is boxed, so the gutters read as the
      gap between two lines instead of a joint between two areas. The tile is
-     clipped to the content box, which keeps the 60px margins clean. */
+     clipped to the content box, which keeps the 60px margins clean.
+
+     The closing line sits 1px inside the content edge, not on it. On the edge it
+     fell outside the clip and only survived as a partly clipped sliver, so it
+     used to be drawn by a separate 1px pseudo-element: that line landed on a
+     whole pixel and painted at full alpha over the sliver, which made column
+     twelve's closing line visibly brighter than every tiled one. One pixel in,
+     it is painted by the same gradient, at the same subpixel phase, so all
+     thirteen lines are identical. */
   background-image: linear-gradient(
     to right,
     var(--guide) 0 1px,
-    transparent 1px calc(100% - var(--gap)),
-    var(--guide) calc(100% - var(--gap)) calc(100% - var(--gap) + 1px),
-    transparent calc(100% - var(--gap) + 1px)
+    transparent 1px calc(100% - var(--gap) - 1px),
+    var(--guide) calc(100% - var(--gap) - 1px) calc(100% - var(--gap)),
+    transparent calc(100% - var(--gap))
   );
   background-size: var(--guide-step) 100%;
   background-origin: content-box;
@@ -70,15 +78,4 @@
    it steps back instead of competing with the pieces. */
 .guides--dim {
   --guide: rgba(243, 243, 243, 0.05);
-}
-
-/* The tile stops one gutter short of the content edge, so the line that closes
-   column twelve is drawn on its own. */
-.guides::before {
-  content: '';
-  position: absolute;
-  inset-block: 0;
-  right: var(--pad);
-  width: 1px;
-  background: var(--guide);
 }

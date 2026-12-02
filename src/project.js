@@ -19,6 +19,7 @@ import { lineReveals, softReveals, introHeader } from './lib/reveal.js';
 import { splitGroup, unsplit } from './lib/split.js';
 import { initGrainText, renderGrainText } from './lib/grain-text.js';
 import { drawGuidesWithCurtain } from './lib/guides.js';
+import { initSmoothScroll } from './lib/smooth-scroll.js';
 import { env, nextFrame, wait } from './lib/env.js';
 
 gsap.registerPlugin(ScrollTrigger);
@@ -67,6 +68,8 @@ function safe(label, fn) {
 }
 
 async function boot() {
+  // first, so the very first wheel is already on the smoothed path
+  safe('smooth scroll', initSmoothScroll);
   safe('links', initLinks);
   safe('page transition', initPageTransition);
   // gallery clips wait until they are on screen instead of all starting at load

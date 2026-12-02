@@ -1,0 +1,218 @@
+import { env, isFinePointer, prefersReducedMotion } from './env.js';
+
+/**
+ * A tiny amount of wheel smoothing.
+ *
+ * One exponential ease on the wheel, and nothing else: a 120px notch takes about
+ * half a second to arrive (LERP 0.08). The previous attempt installed Lenis, which owned
+ * every scroll source at once and fought `html { scroll-behavior: smooth }`.
+ * That is what made scrolling worse: trackpad momentum was eased a second time,
+ * every per-frame `scrollTo` started its own browser animation, and anchors
+ * double-eased. This module avoids all three:
+ *
+ * - it only takes plain vertical wheels from a fine pointer; touch, keyboard,
+ *   scrollbar drags, focus moves, restored positions and momentum scrolling stay
+ *   entirely native (a scroll we did not write simply rebases the target);
+ * - it returns the event at the ends of the page, so overscroll and
+ *   rubber-banding still belong to the browser;
+ * - it leaves `scroll-behavior: auto` on the page while it runs and glides
+ *   same-page anchors itself, so there is exactly one easing in the document.
+ *
+ * If anything here is off, deleting `initSmoothScroll` from the entry points is
+ * a complete revert.
+ */
+
+/** Per 60fps frame. Higher is tighter, 1 is native. This is the one knob. */
+const LERP = 0.08;
+/**
+ * A pure exponential never quite finishes: at low lerp the last few pixels crawl
+ * for half a second, which reads as the page lagging behind the wheel. A floor
+ * on the step keeps the ease while making the glide arrive.
+ */
+const MIN_STEP = 2.2;
+/** Below this many px the glide has arrived. */
+const SETTLE = 0.5;
+/** An end of the page within this many px counts as the end. */
+const EDGE = 1;
+
+let target = 0;
+let current = 0;
+let frame = 0;
+let last = 0;
+/** Where we last put the page, so our own scroll can be told from a native one. */
+let written = -1;
+/** When we last wrote, so the scroll event that write causes is not mistaken
+ *  for a native one (which would cancel the glide on its first frame). */
+let wroteAt = -Infinity;
+let limit = 0;
+
+const clamp = (value) => Math.max(0, Math.min(limit, value));
+
+function measure() {
+  limit = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+}
+
+function step(now) {
+  // Normalised to 60fps frames, so a 120Hz screen and a dropped frame feel the
+  // same instead of halving or doubling the amount of smoothing.
+  const dt = last ? Math.min(64, now - last) / 16.667 : 1;
+  last = now;
+
+  const remaining = target - current;
+  const ease = 1 - Math.pow(1 - LERP, dt);
+  let stepPx = remaining * ease;
+  if (Math.abs(stepPx) < MIN_STEP * dt && Math.abs(remaining) > SETTLE) {
+    stepPx = Math.sign(remaining) * MIN_STEP * dt;
+  }
+
+  current += stepPx;
+  if (Math.abs(target - current) < SETTLE) current = target;
+
+  written = current;
+  wroteAt = performance.now();
+  window.scrollTo(0, current);
+
+  if (current === target) {
+    frame = 0;
+    last = 0;
+    return;
+  }
+  frame = requestAnimationFrame(step);
+}
+
+function run() {
+  if (frame) return;
+  last = 0;
+  frame = requestAnimationFrame(step);
+}
+
+function stop() {
+  if (frame) cancelAnimationFrame(frame);
+  frame = 0;
+  last = 0;
+}
+
+/** The menu (and anything else) locks the page by hiding overflow. */
+const isLocked = () =>
+  document.documentElement.style.overflow === 'hidden' ||
+  document.body.style.overflow === 'hidden';
+
+function onWheel(event) {
+  // Pinch-zoom, a horizontal gesture, the lab canvas or an inner scroller that
+  // already handled (and prevented) the wheel: not ours to touch.
+  if (event.ctrlKey || event.shiftKey || event.defaultPrevented) return;
+  if (isLocked()) return;
+
+  const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? window.innerHeight : 1;
+  const delta = event.deltaY * unit;
+  if (!delta) return;
+
+  measure();
+  if (limit <= 0) return;
+
+  // The ends of the page belong to the browser: this is what keeps overscroll
+  // bounce and "pull the page past the top" behaving the way they always did.
+  const atTop = window.scrollY <= EDGE && target <= EDGE;
+  const atBottom = target >= limit - EDGE;
+  if ((delta < 0 && atTop) || (delta > 0 && atBottom)) return;
+
+  event.preventDefault();
+  target = clamp(target + delta);
+  run();
+}
+
+function onScroll() {
+  // Our own write: let the glide continue. Checked by time first, because a
+  // scroll event can lag the value it reports by a frame and the px check
+  // alone then cancelled the glide the moment it started moving fast.
+  if (frame && performance.now() - wroteAt < 120) return;
+  if (Math.abs(window.scrollY - written) < 1.5) return;
+
+  // Anything else (keyboard, scrollbar, focus, a restored position, an anchor
+  // the browser actually handled): it is the truth now, so rebase instead of
+  // fighting it.
+  stop();
+  target = window.scrollY;
+  current = window.scrollY;
+}
+
+function onClick(event) {
+  if (event.defaultPrevented || event.button !== 0) return;
+  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  if (!(event.target instanceof Element)) return;
+
+  const link = event.target.closest('a[href]');
+  if (!link) return;
+
+  let url;
+  try {
+    url = new URL(link.getAttribute('href'), window.location.href);
+  } catch {
+    return;
+  }
+
+  if (url.origin !== window.location.origin) return;
+  if (url.pathname !== window.location.pathname || url.search !== window.location.search) return;
+  if (url.hash.length < 2) return;
+
+  let el = null;
+  try {
+    el = document.getElementById(decodeURIComponent(url.hash.slice(1)));
+  } catch {
+    el = null;
+  }
+  if (!el) return;
+
+  // `html` is on `scroll-behavior: auto` while this runs, so the default would
+  // jump. Glide it on the same curve as the wheel instead: one motion language.
+  event.preventDefault();
+  measure();
+
+  const margin = parseFloat(getComputedStyle(el).scrollMarginTop) || 0;
+  target = clamp(el.getBoundingClientRect().top + window.scrollY - margin);
+  current = window.scrollY;
+  written = current;
+  run();
+
+  try {
+    history.pushState(null, '', url.hash);
+  } catch {
+    /* a hash-only push is not worth a failure */
+  }
+}
+
+/**
+ * Installed once, on the pages that scroll. Touch, reduced motion and an
+ * already constrained device or network keep the browser's native scroll.
+ */
+export function initSmoothScroll() {
+  // A silent opt-out is impossible to debug from the outside, so the reason is
+  // printed in dev. None of these should fire on an ordinary desktop.
+  const reason = prefersReducedMotion()
+    ? 'prefers-reduced-motion'
+    : !isFinePointer()
+      ? 'no fine pointer (touch)'
+      : env().weak
+        ? 'constrained device or network'
+        : '';
+
+  if (reason) {
+    if (import.meta.env.DEV) console.info(`[smooth-scroll] native scroll (${reason})`);
+    return;
+  }
+
+  // One easing per page: the stylesheet's smooth scroll and this loop cannot
+  // share the page, or every frame of the glide becomes a browser animation of
+  // its own and the scroll lags behind the pointer.
+  document.documentElement.style.scrollBehavior = 'auto';
+
+  measure();
+  target = window.scrollY;
+  current = target;
+  written = target;
+
+  window.addEventListener('wheel', onWheel, { passive: false });
+  window.addEventListener('scroll', onScroll, { passive: true });
+  window.addEventListener('resize', measure, { passive: true });
+  document.addEventListener('click', onClick);
+}

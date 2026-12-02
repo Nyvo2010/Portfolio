@@ -24,6 +24,7 @@ import { initLayout, onLayout } from './lib/layout.js';
 import { splitGroup, unsplit } from './lib/split.js';
 import { initGrainText, renderGrainText } from './lib/grain-text.js';
 import { drawGuidesWithCurtain } from './lib/guides.js';
+import { initSmoothScroll } from './lib/smooth-scroll.js';
 import { nextFrame } from './lib/env.js';
 
 gsap.registerPlugin(ScrollTrigger);
@@ -119,6 +120,8 @@ function revealFallback() {
 }
 
 async function boot() {
+  // first, so the very first wheel is already on the smoothed path
+  safe('smooth scroll', initSmoothScroll);
   safe('links', initLinks);
   safe('page transition', initPageTransition);
   safe('lists', mountLists);

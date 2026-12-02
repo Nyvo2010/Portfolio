@@ -87,7 +87,7 @@ export function initPageTransition() {
 
     if (url.protocol !== 'http:' && url.protocol !== 'https:') return;
     if (url.origin !== window.location.origin) return;
-    // native smooth scroll owns anchors inside this document
+    // smooth scrolling (lib/smooth-scroll.js) owns anchors inside this document
     if (url.hash && isSameDocument(url)) return;
     if (!url.hash && url.href === window.location.href) return;
 
