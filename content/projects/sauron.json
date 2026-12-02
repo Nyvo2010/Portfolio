@@ -25,10 +25,16 @@
       "alt": "Flying the drone in an open field, wind turbines along the horizon",
       "w": 1800,
       "h": 1251
+    },
+    {
+      "src": "/assets/projects/sauron/flight.webm",
+      "alt": "Sauron drone flight test — infrared camera detecting heat sources",
+      "w": 1078,
+      "h": 1496
     }
   ],
   "body": [
-    "Sauron is a drone we built for our high-school PWS. It carries an infrared camera that can detect heat sources.",
+    "Sauron is a drone we built for our PWS (at the end of highschool all students in the Netherlands have to do one big project/experiment). It carries an infrared camera that can detect heat sources.",
     "My algorithm processes the thermal images, filters out irrelevant data and calculates the position of possible forest fires.",
     "The electronics, software and detection system were all designed and assembled from scratch."
   ]

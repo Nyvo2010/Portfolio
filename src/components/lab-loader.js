@@ -57,13 +57,15 @@ export async function initLabLoader(onReveal, ready = Promise.resolve()) {
   await Promise.all([climb, fonts, ready]);
 
   const images = [...document.querySelectorAll('.lab-item img')];
+  const videos = [...document.querySelectorAll('.lab-item video')];
   const media = new Promise((resolve) => {
-    if (!images.length) {
+    const total = images.length + videos.length;
+    if (!total) {
       resolve();
       return;
     }
 
-    let remaining = images.length;
+    let remaining = total;
     const settle = () => {
       remaining -= 1;
       if (!remaining) resolve();
@@ -74,6 +76,14 @@ export async function initLabLoader(onReveal, ready = Promise.resolve()) {
       else {
         image.addEventListener('load', settle, { once: true });
         image.addEventListener('error', settle, { once: true });
+      }
+    });
+
+    videos.forEach((video) => {
+      if (video.readyState >= 2) settle();
+      else {
+        video.addEventListener('loadeddata', settle, { once: true });
+        video.addEventListener('error', settle, { once: true });
       }
     });
   });

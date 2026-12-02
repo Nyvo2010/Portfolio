@@ -177,20 +177,44 @@ export function initLabCanvas(pieces = []) {
 
           if (item.transparent) el.classList.add('is-transparent');
 
-          const image = document.createElement('img');
-          image.src = item.src;
-          image.alt = '';
-          image.width = item.w;
-          image.height = item.h;
-          image.loading = 'eager';
-          image.decoding = 'async';
-          image.draggable = false;
-          image.addEventListener('load', () => el.classList.add('is-loaded'), { once: true });
+          if (item.video) {
+            const video = document.createElement('video');
+            video.src = item.src;
+            video.width = item.w;
+            video.height = item.h;
+            video.autoplay = true;
+            video.loop = true;
+            video.muted = true;
+            video.defaultMuted = true;
+            video.preload = 'auto';
+            video.draggable = false;
+            video.setAttribute('muted', '');
+            video.setAttribute('playsinline', '');
+            video.setAttribute('aria-hidden', 'true');
+            video.addEventListener('loadeddata', () => el.classList.add('is-loaded'), {
+              once: true,
+            });
+            const play = video.play();
+            if (play && typeof play.catch === 'function') play.catch(() => {});
+            inner.append(video);
+            el.append(inner);
+            if (video.readyState >= 2) el.classList.add('is-loaded');
+          } else {
+            const image = document.createElement('img');
+            image.src = item.src;
+            image.alt = '';
+            image.width = item.w;
+            image.height = item.h;
+            image.loading = 'eager';
+            image.decoding = 'async';
+            image.draggable = false;
+            image.addEventListener('load', () => el.classList.add('is-loaded'), { once: true });
 
-          inner.append(image);
-          el.append(inner);
+            inner.append(image);
+            el.append(inner);
 
-          if (image.complete) el.classList.add('is-loaded');
+            if (image.complete) el.classList.add('is-loaded');
+          }
 
           field.append(el);
           instances.push({

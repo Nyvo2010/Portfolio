@@ -9,6 +9,12 @@
   "imageH": 900,
   "gallery": [
     {
+      "src": "/assets/projects/betonbouw/scrollthrough.webm",
+      "alt": "Scrolling through the Betonbouw website — full page walkthrough",
+      "w": 2560,
+      "h": 1440
+    },
+    {
       "src": "/assets/projects/betonbouw/home-about.webp",
       "alt": "The Betonbouw homepage, leading with the company story and links to the team and story pages",
       "w": 2400,

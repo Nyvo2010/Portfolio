@@ -1,0 +1,34 @@
+{
+  "slug": "veritas",
+  "name": "Veritas",
+  "desc": "OS deep research agent",
+  "date": "10.10.26",
+  "image": "/assets/projects/veritas.webp",
+  "imageAlt": "Veritas OS deep research agent interface showing terminal and research flow",
+  "imageW": 1200,
+  "imageH": 747,
+  "gallery": [
+    {
+      "src": "/assets/projects/veritas/center-stage.webp",
+      "alt": "Veritas center stage view showing the research agent interface with terminal and tool output",
+      "w": 3840,
+      "h": 2160
+    },
+    {
+      "src": "/assets/projects/veritas/center-stage.webm",
+      "alt": "Veritas center stage animation showing the research agent in action",
+      "w": 2560,
+      "h": 1440
+    },
+    {
+      "src": "/assets/projects/veritas/screenshot.webp",
+      "alt": "Screenshot of Veritas research agent showing deep research flow with tool calls and results",
+      "w": 3360,
+      "h": 2100
+    }
+  ],
+  "body": [
+    "Veritas is an open source deep research agent. It was built as an experiment for myself to explore the capabilities of LLM's in applied AI.",
+    "The agent runs on the Tavily search API for research and uses LLM's via any OpenAI compatible API for decomposing queries and creating the final report."
+  ]
+}

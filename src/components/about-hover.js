@@ -1,5 +1,6 @@
 import { gsap } from 'gsap';
 import { DUR, EASE } from '../lib/motion.js';
+import { isVideo } from '../lib/media.js';
 
 /**
  * Hovering certain words in the about copy reveals a related image floating in
@@ -26,7 +27,9 @@ export function initAboutHover() {
   let current = null;
 
   const show = (word, src) => {
-    media.innerHTML = `<img src="${src}" alt="" loading="eager" decoding="async" />`;
+    media.innerHTML = isVideo(src)
+      ? `<video src="${src}" autoplay loop muted playsinline preload="metadata"></video>`
+      : `<img src="${src}" alt="" loading="eager" decoding="async" />`;
     current = word;
     words.forEach((item) => item.classList.toggle('is-active', item === word));
     if (lead) lead.classList.add('is-word-hover');

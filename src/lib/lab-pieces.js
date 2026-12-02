@@ -1,9 +1,10 @@
 import manifest from 'virtual:lab-manifest';
+import { isVideo } from './media.js';
 
 /**
- * The lab is a folder, not a list. The build exposes every image in
+ * The lab is a folder, not a list. The build exposes every image and video in
  * public/assets/lab, and each piece's slug, alt text, ratio and cut-out state
- * are derived from the file itself. Adding or deleting an image is the whole
+ * are derived from the file itself. Adding or deleting a file is the whole
  * workflow: there is no entry to add, duplicate or leave empty.
  */
 
@@ -21,6 +22,27 @@ const slugOf = (src) => src.split('/').pop().replace(EXTENSION, '');
 /** Natural size, plus a cheap alpha probe so a cut-out gets no plate. */
 function readMeta(src) {
   return new Promise((resolve) => {
+    if (isVideo(src)) {
+      const probe = document.createElement('video');
+      probe.preload = 'metadata';
+      probe.muted = true;
+      probe.playsInline = true;
+
+      probe.onloadedmetadata = () => {
+        resolve({
+          w: probe.videoWidth || 1200,
+          h: probe.videoHeight || 1200,
+          transparent: false,
+          video: true,
+        });
+      };
+
+      probe.onerror = () =>
+        resolve({ w: 1200, h: 1200, transparent: false, video: true });
+      probe.src = src;
+      return;
+    }
+
     const probe = new Image();
     probe.decoding = 'async';
 
@@ -48,10 +70,11 @@ function readMeta(src) {
         w: probe.naturalWidth || 1200,
         h: probe.naturalHeight || 1200,
         transparent,
+        video: false,
       });
     };
 
-    probe.onerror = () => resolve({ w: 1200, h: 1200, transparent: false });
+    probe.onerror = () => resolve({ w: 1200, h: 1200, transparent: false, video: false });
     probe.src = src;
   });
 }

@@ -200,7 +200,8 @@
   background: #141414;
 }
 
-.plate--photo img {
+.plate--photo img,
+.plate--photo video {
   width: 100%;
   height: 100%;
   object-fit: cover;

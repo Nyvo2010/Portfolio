@@ -118,7 +118,8 @@ body {
   .lab-card,
   .lab-item,
   .lab-item__inner,
-  .lab-item img {
+  .lab-item img,
+  .lab-item video {
     transition: none;
   }
 }

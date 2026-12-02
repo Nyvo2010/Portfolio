@@ -40,7 +40,8 @@
 /* the hero has no bottom padding of its own: the body's top padding is the
    same value as the gallery gap, so every image on the page is spaced alike */
 
-.project-hero__media img {
+.project-hero__media img,
+.project-hero__media video {
   width: 100%;
   height: auto;
 }
@@ -64,7 +65,8 @@
   gap: calc(30 * var(--s));
 }
 
-.project-shot img {
+.project-shot img,
+.project-shot video {
   width: 100%;
   height: auto;
 }

@@ -5,10 +5,11 @@ import { defineConfig } from 'vite';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 
+const MEDIA = /\.(avif|gif|jpe?g|png|webp|webm|mp4|mov)$/i;
+
 const LAB_DIR = 'public/assets/lab';
 const LAB_MANIFEST = 'virtual:lab-manifest';
 const LAB_MANIFEST_ID = `\0${LAB_MANIFEST}`;
-const IMAGE = /\.(avif|gif|jpe?g|png|webp)$/i;
 
 const PROJECT_DIR = 'content/projects';
 const PROJECT_PAGES = 'projects';
@@ -35,7 +36,7 @@ function labManifest() {
     }
 
     return names
-      .filter((name) => IMAGE.test(name))
+      .filter((name) => MEDIA.test(name))
       .sort((a, b) => a.localeCompare(b))
       .map((name) => `/assets/lab/${name}`);
   };
@@ -56,7 +57,7 @@ function labManifest() {
       server.watcher.add(dir);
 
       const refresh = (file) => {
-        if (path.dirname(file) !== dir || !IMAGE.test(file)) return;
+        if (path.dirname(file) !== dir || !MEDIA.test(file)) return;
         const mod = server.moduleGraph.getModuleById(LAB_MANIFEST_ID);
         if (mod) server.moduleGraph.invalidateModule(mod);
         server.ws.send({ type: 'full-reload' });
@@ -106,20 +107,45 @@ function readProjects(root) {
     .filter(Boolean);
 }
 
+const VIDEO = /\.(webm|mp4|mov)$/i;
+
 function renderProjectPage(template, project) {
   const gallery = (project.gallery || [])
-    .map(
-      (shot) => `<figure class="project-shot">
+    .map((shot) => {
+      if (VIDEO.test(shot.src)) {
+        const size =
+          shot.w && shot.h ? ` width="${shot.w}" height="${shot.h}"` : '';
+        return `<figure class="project-shot project-shot--video">
+            <video src="${escapeHtml(shot.src)}"${size} autoplay loop muted playsinline preload="metadata"></video>
+          </figure>`;
+      }
+
+      return `<figure class="project-shot">
             <img src="${escapeHtml(shot.src)}" alt="${escapeHtml(shot.alt)}"${
               shot.w && shot.h ? ` width="${shot.w}" height="${shot.h}"` : ''
             } loading="lazy" decoding="async" />
-          </figure>`,
-    )
+          </figure>`;
+    })
     .join('\n');
 
   const body = (project.body || [])
     .map((paragraph) => `            <p class="project-copy__p">${escapeHtml(paragraph)}</p>`)
     .join('\n');
+
+  const size =
+    project.imageW && project.imageH
+      ? `width="${Number(project.imageW)}" height="${Number(project.imageH)}"`
+      : '';
+
+  const hero = VIDEO.test(project.image)
+    ? `<video src="${escapeHtml(project.image)}"${size ? ` ${size}` : ''} autoplay loop muted playsinline preload="metadata"></video>`
+    : `<img
+            src="${escapeHtml(project.image)}"
+            alt="${escapeHtml(project.imageAlt || project.name)}"
+            ${size}
+            fetchpriority="high"
+            decoding="async"
+          />`;
 
   const values = {
     name: escapeHtml(project.name),
@@ -131,6 +157,7 @@ function renderProjectPage(template, project) {
       project.imageW && project.imageH
         ? `width="${Number(project.imageW)}" height="${Number(project.imageH)}"`
         : '',
+    hero,
     gallery,
     body,
   };

@@ -14,6 +14,7 @@ import { env, whenIdle } from '../lib/env.js';
 import { onLayout } from '../lib/layout.js';
 import { projects, stack } from '../data.js';
 import { projectHref } from 'virtual:project-pages';
+import { isVideo } from '../lib/media.js';
 
 const ICONS = {
   vscode: { path: vsCodePath },
@@ -40,8 +41,23 @@ function mediaFor(item, kind) {
     return `<div class="plate plate--logo">${iconMark(item.icon)}</div>`;
   }
 
+  const src = item.image;
+  if (isVideo(src)) {
+    return `<div class="plate plate--photo">
+      <video
+        src="${src}"
+        autoplay
+        loop
+        muted
+        playsinline
+        preload="metadata"
+        draggable="false"
+      ></video>
+    </div>`;
+  }
+
   return `<div class="plate plate--photo">
-    <img src="${item.image}" alt="${item.name} mockup" loading="eager" decoding="async" />
+    <img src="${src}" alt="${item.name} mockup" loading="eager" decoding="async" />
   </div>`;
 }
 
@@ -183,7 +199,7 @@ function interact(root, items, kind, box, media) {
       gsap.set(showing, { clipPath: 'inset(0% 0% 0% 0%)', opacity: 1 });
     }
 
-    const inner = plate.querySelector('img') || plate;
+    const inner = plate.querySelector('img, video') || plate;
 
     media.append(plate);
     gsap.fromTo(
@@ -275,6 +291,7 @@ export function mountLists() {
     whenIdle(() => {
       projects.forEach((item) => {
         if (!item.image) return;
+        if (isVideo(item.image)) return;
         const image = new Image();
         image.decoding = 'async';
         image.src = item.image;

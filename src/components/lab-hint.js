@@ -1,5 +1,6 @@
 import { labHome } from '../data.js';
 import { getLabPiecesBySlug } from '../lib/lab-pieces.js';
+import { isVideo } from '../lib/media.js';
 import { onLayout } from '../lib/layout.js';
 
 /**
@@ -29,14 +30,19 @@ export async function initLabHint() {
   cluster.innerHTML = ordered
     .map((item, index) => {
       const width = widthFor(item, SLOT_WIDTHS[index] || 27).toFixed(2);
-      return `<a
-        class="lab-card lab-card--${index + 1}${item.transparent ? ' lab-card--contain' : ''}"
-        href="/labs/?item=${encodeURIComponent(item.slug)}"
-        aria-label="Open ${item.alt} in the lab"
-        data-index="${index}"
-        style="--w:${width}; aspect-ratio:${item.w} / ${item.h}"
-      >
-        <img
+      const media = isVideo(item.src)
+        ? `<video
+          src="${item.src}"
+          width="${item.w}"
+          height="${item.h}"
+          autoplay
+          loop
+          muted
+          playsinline
+          preload="metadata"
+          aria-hidden="true"
+        ></video>`
+        : `<img
           src="${item.src}"
           alt="${item.alt}"
           width="${item.w}"
@@ -44,7 +50,16 @@ export async function initLabHint() {
           loading="lazy"
           decoding="async"
           draggable="false"
-        />
+        />`;
+
+      return `<a
+        class="lab-card lab-card--${index + 1}${item.transparent ? ' lab-card--contain' : ''}"
+        href="/labs/?item=${encodeURIComponent(item.slug)}"
+        aria-label="Open ${item.alt} in the lab"
+        data-index="${index}"
+        style="--w:${width}; aspect-ratio:${item.w} / ${item.h}"
+      >
+        ${media}
       </a>`;
     })
     .join('');

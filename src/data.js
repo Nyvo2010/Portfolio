@@ -40,20 +40,20 @@ export const projects = [
     gallery: ['/assets/projects/veritas.webp', '/assets/lab/terminal-blue.webp', '/assets/lab/vanta-brands.webp'],
   },
   {
-    name: 'Rubus',
-    desc: 'Personal AI assistant',
-    date: '10.12.25',
-    image: '/assets/projects/rubus.webp',
-    body: 'A personal AI assistant built to be actually useful day to day. Focused on a calm interface, reliable memory and a small set of tools done well instead of a long list done badly.',
-    gallery: ['/assets/projects/rubus.webp', '/assets/lab/avatar-3d.webp', '/assets/lab/quiet-page.webp'],
-  },
-  {
     name: 'Betonbouw',
     desc: 'Site for Betonbouw made during internship',
     date: '19.05.26',
     image: '/assets/projects/betonbouw.webp',
     body: 'A site for Betonbouw, built during an internship. A real client, a real deadline and a real codebase to ship into.',
     gallery: ['/assets/projects/betonbouw.webp', '/assets/lab/betonbouw-hero.webp', '/assets/lab/our-works.webp'],
+  },
+  {
+    name: 'Rubus',
+    desc: 'Personal AI assistant',
+    date: '10.12.25',
+    image: '/assets/projects/rubus.webp',
+    body: 'A personal AI assistant built to be actually useful day to day. Focused on a calm interface, reliable memory and a small set of tools done well instead of a long list done badly.',
+    gallery: ['/assets/projects/rubus.webp', '/assets/lab/avatar-3d.webp', '/assets/lab/quiet-page.webp'],
   },
   {
     name: 'PXL Webworks',
