@@ -1,6 +1,8 @@
 /**
- * Shared media helpers: telling video from image sources, and keeping a video
- * from playing - and holding a decoder open - while it is off screen.
+ * Shared media helpers: telling video from image sources, keeping a video from
+ * playing - and holding a decoder open - while it is off screen, and getting a
+ * picture onto the page in one piece instead of arriving in the middle of an
+ * animation.
  */
 
 const VIDEO = /\.(webm|mp4|mov)(\?|#|$)/i;
@@ -83,6 +85,130 @@ function watch(video) {
 export function watchInViewVideos(root = document) {
   if (!root || typeof root.querySelectorAll !== 'function') return;
   root.querySelectorAll(SELECTOR).forEach(watch);
+}
+
+/* ---------- pictures that arrive after their frame ---------- */
+
+/**
+ * One fetch and one decode per source.
+ *
+ * A hover plate used to be built from a fresh <img> every time the pointer
+ * entered a row, and the wipe started before the file had arrived: the shot
+ * was inconsistently there, sometimes on the first pass and sometimes a beat
+ * later. Shared here so the same bytes are never fetched or decoded twice.
+ */
+const loaded = new Map();
+
+function ready(img) {
+  if (img.naturalWidth) return img;
+  return new Promise((resolve, reject) => {
+    img.addEventListener('load', () => resolve(img), { once: true });
+    img.addEventListener('error', reject, { once: true });
+  });
+}
+
+export function loadImage(src) {
+  const key = String(src || '');
+  if (!key) return Promise.resolve(null);
+
+  const cached = loaded.get(key);
+  if (cached) return cached;
+
+  const img = new Image();
+  img.decoding = 'async';
+  img.src = key;
+
+  // decode() moves the expensive step off the paint; a source that fails to
+  // decode still resolves, so callers never hang on a broken file
+  const settled = img.decode
+    ? img.decode().catch(() => ready(img).catch(() => img))
+    : ready(img).catch(() => img);
+
+  const entry = Promise.resolve(settled).then(() => img, () => img);
+  loaded.set(key, entry);
+  return entry;
+}
+
+/**
+ * Keeps a picture hidden until it can actually paint, then fades it in.
+ *
+ * A lazy gallery shot or a hover plate that appears when the request finishes
+ * reads as a broken page, and the fade is what makes a slow source look
+ * deliberate instead of late. Markup that is already decoded is marked before
+ * the next paint, so nothing that was already on screen blinks.
+ */
+export function fadeIn(el) {
+  if (!el || el.classList.contains('media-fade')) return el;
+  el.classList.add('media-fade');
+
+  const show = () => el.classList.add('is-loaded');
+
+  if (el.tagName === 'VIDEO') {
+    if (el.readyState >= 2) show();
+    else {
+      el.addEventListener('loadeddata', show, { once: true });
+      el.addEventListener('error', show, { once: true });
+    }
+    return el;
+  }
+
+  if (el.tagName !== 'IMG') {
+    show();
+    return el;
+  }
+
+  if (el.complete && el.naturalWidth) {
+    if (el.decode) el.decode().then(show, show);
+    else show();
+    return el;
+  }
+
+  el.addEventListener(
+    'load',
+    () => {
+      if (el.decode) el.decode().then(show, show);
+      else show();
+    },
+    { once: true },
+  );
+  // a missing file still gets its frame back, so the layout never keeps a hole
+  el.addEventListener('error', show, { once: true });
+  return el;
+}
+
+/**
+ * Starts the request a screen or so before the picture is reached.
+ *
+ * Native lazy loading guesses how far ahead to look from the connection, and
+ * guesses small on a slow one - which is exactly when a shot is still empty on
+ * arrival. This looks the same distance ahead everywhere; a metered connection
+ * is left alone.
+ */
+export function warmMedia(selector, rootMargin = '1200px 0px') {
+  const imgs = [...document.querySelectorAll(selector)].filter(
+    (img) => img.tagName === 'IMG' && !(img.complete && img.naturalWidth),
+  );
+  if (!imgs.length) return;
+
+  const start = (img) => loadImage(img.currentSrc || img.src);
+
+  if (typeof IntersectionObserver !== 'function') {
+    imgs.forEach(start);
+    return;
+  }
+
+  const io = new IntersectionObserver(
+    (entries) => {
+      entries.forEach((entry) => {
+        if (!entry.isIntersecting) return;
+        io.unobserve(entry.target);
+        start(entry.target);
+      });
+    },
+    { rootMargin },
+  );
+
+  imgs.forEach((img) => io.observe(img));
 }
 
 

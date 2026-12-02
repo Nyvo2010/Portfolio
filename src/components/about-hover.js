@@ -1,7 +1,7 @@
 import { gsap } from 'gsap';
 import { DUR, EASE } from '../lib/motion.js';
-import { isVideo, watchInViewVideos } from '../lib/media.js';
-import { env } from '../lib/env.js';
+import { fadeIn, isVideo, loadImage, watchInViewVideos } from '../lib/media.js';
+import { env, whenIdle } from '../lib/env.js';
 
 /**
  * Hovering certain words in the about copy reveals a related image floating in
@@ -27,6 +27,13 @@ export function initAboutHover() {
   // the cue names the gesture the copy actually answers to
   if (coarse && cue) cue.textContent = '(Tap)';
 
+  // three small pictures, shared with the reveal below: without this the first
+  // hover on each word opened an empty frame and filled it a beat later
+  const sources = words.map((word) => word.dataset.image).filter(Boolean);
+  if (!env().slowNetwork) {
+    whenIdle(() => sources.forEach((src) => loadImage(src)), 800);
+  }
+
   gsap.set(media, { xPercent: -50, yPercent: -50, opacity: 0, scale: 0.94 });
 
   const magnetX = gsap.quickTo(media, 'x', { duration: DUR.slow, ease: EASE.out });
@@ -40,6 +47,9 @@ export function initAboutHover() {
       ? `<video src="${src}" data-autoplay loop muted playsinline preload="metadata"></video>`
       : `<img src="${src}" alt="" loading="eager" decoding="async" />`;
     watchInViewVideos(media);
+    // the frame is already fading in from the magnet tween; the picture inside
+    // it waits for its own bytes instead of riding in blank
+    media.querySelectorAll('img, video').forEach(fadeIn);
     current = word;
     words.forEach((item) => item.classList.toggle('is-active', item === word));
     if (lead) lead.classList.add('is-word-hover');

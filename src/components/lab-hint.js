@@ -1,6 +1,6 @@
 import { labHome } from '../data.js';
 import { getLabPiecesBySlug } from '../lib/lab-pieces.js';
-import { isVideo, watchInViewVideos } from '../lib/media.js';
+import { fadeIn, isVideo, watchInViewVideos } from '../lib/media.js';
 import { onLayout } from '../lib/layout.js';
 import { whenIdle, whenScrollSettled } from '../lib/env.js';
 
@@ -91,7 +91,6 @@ async function mount(cluster) {
           alt="${item.alt}"
           width="${item.w}"
           height="${item.h}"
-          loading="lazy"
           decoding="async"
           draggable="false"
         />`;
@@ -112,6 +111,10 @@ async function mount(cluster) {
   watchInViewVideos(cluster);
 
   const cards = [...cluster.querySelectorAll('.lab-card')];
+
+  // a plate holds its dark frame until its piece can paint, on the same fade
+  // as every other picture that arrives after its block
+  cards.forEach((card) => card.querySelectorAll('img, video').forEach(fadeIn));
   const copy = cluster.closest('.lab-hint');
   const heading = copy && copy.querySelector('.lab-hint__title h2');
   const desc = copy && copy.querySelector('.lab-hint__desc');

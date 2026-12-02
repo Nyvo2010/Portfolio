@@ -65,6 +65,12 @@
   gap: calc(30 * var(--s));
 }
 
+/* a shot holds a dark frame while its file is on the way, so the gallery reads
+   as plates waiting instead of gaps in the column */
+.project-shot {
+  background: #141414;
+}
+
 .project-shot img,
 .project-shot video {
   width: 100%;

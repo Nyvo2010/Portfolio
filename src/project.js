@@ -13,12 +13,12 @@ import { initPageTransition } from './components/page-transition.js';
 import { initHeader } from './components/header.js';
 import { initScale } from './lib/scale.js';
 import { fitText } from './lib/fit.js';
-import { watchInViewVideos } from './lib/media.js';
+import { fadeIn, watchInViewVideos, warmMedia } from './lib/media.js';
 import { initLayout, onLayout } from './lib/layout.js';
 import { lineReveals, softReveals, introHeader } from './lib/reveal.js';
 import { splitGroup, unsplit } from './lib/split.js';
 import { initGrainText, renderGrainText } from './lib/grain-text.js';
-import { nextFrame, wait } from './lib/env.js';
+import { env, nextFrame, wait } from './lib/env.js';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -70,6 +70,16 @@ async function boot() {
   safe('page transition', initPageTransition);
   // gallery clips wait until they are on screen instead of all starting at load
   safe('videos', () => watchInViewVideos());
+  // The gallery is lazy, and lazy loading guesses its lead distance from the
+  // connection - short on a slow one, which is exactly where a shot was still
+  // empty when it came into view. The frame holds a dark plate, the picture
+  // fades in once it can paint, and the request starts a screen early.
+  safe('media', () => {
+    document
+      .querySelectorAll('.project-shot img, .project-hero__media img')
+      .forEach(fadeIn);
+    if (!env().slowNetwork) warmMedia('.project-shot img');
+  });
   safe('clock', initClock);
   safe('menu', initMenu);
 

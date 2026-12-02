@@ -14,7 +14,7 @@ import { env, whenIdle } from '../lib/env.js';
 import { onLayout } from '../lib/layout.js';
 import { projects, stack } from '../data.js';
 import { projectHref } from 'virtual:project-pages';
-import { isVideo, watchInViewVideos } from '../lib/media.js';
+import { fadeIn, isVideo, loadImage, watchInViewVideos } from '../lib/media.js';
 
 const ICONS = {
   vscode: { path: vsCodePath },
@@ -224,6 +224,12 @@ function interact(root, items, kind, box, media) {
 
     const inner = plate.querySelector('img, video') || plate;
 
+    // the wipe reveals the shot, so the shot has to be able to paint as the
+    // edge crosses it: until it decodes, the plate is the dark frame and the
+    // picture fades in over it. A preloaded source is marked before the next
+    // paint and keeps the wipe exactly as it was.
+    fadeIn(inner);
+
     media.append(plate);
     watchInViewVideos(media);
     gsap.fromTo(
@@ -323,19 +329,19 @@ function interact(root, items, kind, box, media) {
 }
 
 export function mountLists() {
-  // Preload the hover shots once the page is idle, not during boot: on a slow
+  // Warm the hover shots once the page is idle, not during boot: on a slow
   // connection they used to compete with the font and the portrait, and the
-  // loader waited for all of them. Metered connections load on demand.
+  // loader waited for all of them. The timeout is short because the first hover
+  // usually comes long before a long idle ever arrives - and a shot that is
+  // still in flight now fades into its plate instead of missing the wipe.
+  // Metered connections load on demand.
   if (!env().slowNetwork) {
     whenIdle(() => {
       projects.forEach((item) => {
-        if (!item.image) return;
-        if (isVideo(item.image)) return;
-        const image = new Image();
-        image.decoding = 'async';
-        image.src = item.image;
+        if (!item.image || isVideo(item.image)) return;
+        loadImage(item.image);
       });
-    }, 2500);
+    }, 800);
   }
 
   document.querySelectorAll('[data-rows]').forEach((root) => {

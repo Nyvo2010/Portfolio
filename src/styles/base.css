@@ -31,6 +31,18 @@ svg {
   max-width: 100%;
 }
 
+/* a picture that cannot paint yet holds its frame instead of cropping in when
+   the request lands; the class is added before the source is, and dropped once
+   it has decoded. See fadeIn in src/lib/media.js. */
+.media-fade {
+  opacity: 0;
+}
+
+.media-fade.is-loaded {
+  opacity: 1;
+  transition: opacity var(--motion-slow) var(--ease-out);
+}
+
 button {
   font: inherit;
   color: inherit;
