@@ -67,7 +67,9 @@
   transform: translateX(var(--push)) translateY(calc(-50% + var(--lift) + var(--y, 0px)))
     scale(var(--scale));
   transform-origin: 50% 60%;
-  transition: transform var(--motion-large) var(--ease-out);
+  /* a hover, not page movement: on --motion-large this plate answered the
+     cursor more slowly than every other control on the site (140-340ms) */
+  transition: transform var(--motion-slow) var(--ease-out);
 }
 
 /* a cut-out keeps its empty pixels: no plate, and the whole piece visible */

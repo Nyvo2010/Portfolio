@@ -62,6 +62,11 @@ async function boot() {
   // and the header rides the same intro as the homepage.
   const reveal = async () => {
     const canvas = await built;
+    // The cover has a budget (see BUDGET in components/lab-loader.js), so this
+    // can land after it has already lifted. The canvas wordmark and the plates
+    // still want painting; the chrome intro does not, because running it late
+    // flashes the header and redraws the grid in front of the visitor.
+    const covered = Boolean(document.querySelector('[data-lab-loader]'));
     if (document.fonts && document.fonts.ready) {
       await Promise.race([document.fonts.ready, wait(1200)]);
     }
@@ -71,6 +76,7 @@ async function boot() {
       console.error('[lab] grain', error);
     }
     if (canvas && canvas.reveal) canvas.reveal();
+    if (!covered) return;
     safe('header', introHeader);
     // this runs with the curtain still up and the lift next, so the grid is
     // already drawing as the canvas is uncovered

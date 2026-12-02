@@ -115,10 +115,19 @@ function playHero() {
  * opacity 0.
  */
 export function softReveals() {
+  // Everything a pass of this function can hide.
+  const targets = document.querySelectorAll('[data-rise], [data-rows] .row');
+
   clearSoftTriggers();
-  // a layout pass that lands after the visitor asked for less motion still has
-  // to drop the triggers and timelines the previous pass built
-  if (reduced()) return;
+  // A layout pass that lands after the visitor asked for less motion still has
+  // to drop the triggers and timelines the previous pass built - and the start
+  // state those timelines had written. Killing a `from` tween leaves its
+  // targets where it put them, so without this every block that was waiting to
+  // be revealed stayed at opacity 0 for the rest of the visit.
+  if (reduced()) {
+    gsap.set(targets, { clearProps: 'opacity,transform' });
+    return;
+  }
 
   // Paused timelines with an explicit in-view check, mirroring lineReveals:
   // elements already in the reading zone show immediately instead of waiting
@@ -193,6 +202,18 @@ export function softReveals() {
       },
       0,
     );
+    // The "(Hover)" cue belongs to the list, so it arrives with the first rows.
+    // Left out of the cascade it sat at full opacity over an empty list, telling
+    // the visitor to hover something that had not risen into place yet.
+    const cue = list.querySelector('.rows__hint');
+    if (cue) {
+      timeline.from(
+        cue,
+        { opacity: 0, duration: DUR.base, ease: EASE.out, clearProps: 'opacity' },
+        0,
+      );
+    }
+
     softTimelines.push(timeline);
 
     const shown = list.getBoundingClientRect().top < window.innerHeight * ROWS_START;

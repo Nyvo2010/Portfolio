@@ -125,10 +125,14 @@ function interact(root, items, kind, box, media) {
     const listRect = root.getBoundingClientRect();
     geometry = {
       top: listRect.top,
-      boxes: rows.map((row) => {
-        const rect = row.getBoundingClientRect();
-        return { top: rect.top, height: rect.height };
-      }),
+      // Layout positions, not rects: a row measured while it is still lifting
+      // from its reveal carries that translate in getBoundingClientRect, and
+      // the cache is kept until the page moves - so one hover that landed
+      // mid-cascade left the highlight offset from the list for good.
+      boxes: rows.map((row) => ({
+        top: listRect.top + row.offsetTop,
+        height: row.offsetHeight,
+      })),
     };
     return geometry;
   };
@@ -255,9 +259,19 @@ function interact(root, items, kind, box, media) {
     magnetY((event.clientY - (rect.top + rect.height / 2)) * 0.07);
   };
 
+  // A row that is still rising from the list's reveal is not on screen yet.
+  // Lighting it then put the inverting box on empty space, ahead of the row it
+  // was supposed to mark. GSAP owns the lift, so ask it for the live offset.
+  const settled = (row) => Math.abs(Number(gsap.getProperty(row, 'y')) || 0) < 0.5;
+
   const select = (index, event) => {
     const row = rows[index];
-    if (!row) return;
+    if (!row || !settled(row)) {
+      // nothing to mark yet: clear a previous highlight instead of leaving one
+      // sitting over a row that has not arrived
+      hide();
+      return;
+    }
 
     const changed = index !== current;
 

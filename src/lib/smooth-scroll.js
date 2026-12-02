@@ -13,8 +13,10 @@ import { env, isFinePointer, prefersReducedMotion } from './env.js';
  * - it only takes plain vertical wheels from a fine pointer; touch, keyboard,
  *   scrollbar drags, focus moves, restored positions and momentum scrolling stay
  *   entirely native (a scroll we did not write simply rebases the target);
- * - it returns the event at the ends of the page, so overscroll and
- *   rubber-banding still belong to the browser;
+ * - once its glide has settled it returns the wheel at the ends of the page,
+ *   so overscroll and rubber-banding still belong to the browser; while a glide
+ *   is still running it keeps the wheel, because two animators of the same
+ *   scroll make the page bounce back and forth (see onWheel);
  * - it leaves `scroll-behavior: auto` on the page while it runs and glides
  *   same-page anchors itself, so there is exactly one easing in the document.
  *
@@ -61,8 +63,15 @@ function step(now) {
   const remaining = target - current;
   const ease = 1 - Math.pow(1 - LERP, dt);
   let stepPx = remaining * ease;
-  if (Math.abs(stepPx) < MIN_STEP * dt && Math.abs(remaining) > SETTLE) {
-    stepPx = Math.sign(remaining) * MIN_STEP * dt;
+  // The floor makes the last few pixels arrive instead of crawling, but it must
+  // never carry the page past the target. A step larger than what is left
+  // overshoots, the next frame overshoots back by the same amount, and the two
+  // positions trade places 2-3px apart for as long as the loop runs: that was
+  // the bounce at the end of every scroll. Capping the floor at the distance
+  // left also lets the glide land exactly on the target.
+  const floor = MIN_STEP * dt;
+  if (Math.abs(stepPx) < floor) {
+    stepPx = Math.sign(remaining) * Math.min(floor, Math.abs(remaining));
   }
 
   current += stepPx;
@@ -112,9 +121,20 @@ function onWheel(event) {
 
   // The ends of the page belong to the browser: this is what keeps overscroll
   // bounce and "pull the page past the top" behaving the way they always did.
+  //
+  // Handing the wheel over is only safe once our own glide has settled. While
+  // it is still running, the browser starts its own scroll animation for the
+  // same gesture from its own origin, and the two fight: at the end of a page
+  // the scroll position jumped back up by up to ~100px, frame after frame, for
+  // as long as the wheel kept turning. One animator at a time.
   const atTop = window.scrollY <= EDGE && target <= EDGE;
   const atBottom = target >= limit - EDGE;
-  if ((delta < 0 && atTop) || (delta > 0 && atBottom)) return;
+  if ((delta < 0 && atTop) || (delta > 0 && atBottom)) {
+    if (!frame) return;
+    event.preventDefault();
+    target = clamp(target + delta);
+    return;
+  }
 
   event.preventDefault();
   target = clamp(target + delta);

@@ -36,8 +36,8 @@ export function initCursorHint() {
 
     if (snap || !xTo) {
       gsap.set(hint, { x, y });
-      xTo = gsap.quickTo(hint, 'x', { duration: 0.2, ease: EASE.out });
-      yTo = gsap.quickTo(hint, 'y', { duration: 0.2, ease: EASE.out });
+      xTo = gsap.quickTo(hint, 'x', { duration: DUR.base, ease: EASE.out });
+      yTo = gsap.quickTo(hint, 'y', { duration: DUR.base, ease: EASE.out });
       return;
     }
 
@@ -58,14 +58,31 @@ export function initCursorHint() {
     gsap.to(hint, { opacity: 1, duration: DUR.base, ease: EASE.out, overwrite: 'auto' });
   };
 
-  const watch = (root, selector) => {
+  /**
+   * A row or plate that is still arriving is not something to click yet: the
+   * label used to appear over a list that had not risen into place, pointing
+   * at an item the visitor could not see. The reveals write their offset and
+   * their fade through GSAP, so its live values are the truth here. Only
+   * elements GSAP owns are read - the lab plate carries a CSS transform for its
+   * slot position, which is layout, not an entrance.
+   */
+  const settled = (target, reveal) => {
+    for (let node = target; node instanceof Element; node = node.parentElement) {
+      if (!node.matches(reveal)) continue;
+      if (Math.abs(Number(gsap.getProperty(node, 'y')) || 0) > 0.5) return false;
+      if (Number(gsap.getProperty(node, 'opacity')) < 0.99) return false;
+    }
+    return true;
+  };
+
+  const watch = (root, selector, reveal) => {
     if (!root) return;
 
     root.addEventListener(
       'pointermove',
       (event) => {
         const target = event.target instanceof Element ? event.target.closest(selector) : null;
-        if (!target) {
+        if (!target || !settled(target, reveal)) {
           hide();
           return;
         }
@@ -78,8 +95,10 @@ export function initCursorHint() {
     root.addEventListener('pointerleave', hide);
   };
 
-  watch(document.querySelector('[data-rows="projects"]'), 'a.row');
-  watch(document.querySelector('[data-lab-cluster]'), '.lab-card');
+  // each watch names the node its reveal actually moves: the row itself, or
+  // the cluster the plates arrive with
+  watch(document.querySelector('[data-rows="projects"]'), 'a.row', '.row');
+  watch(document.querySelector('[data-lab-cluster]'), '.lab-card', '[data-rise]');
 
   // any of these means the pointer is no longer doing the thing it hints at
   document.addEventListener('pointerdown', hide, { passive: true });

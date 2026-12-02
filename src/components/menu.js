@@ -20,6 +20,22 @@ export function initMenu() {
     document.body.style.touchAction = locked ? 'none' : '';
   };
 
+  // The overlay covers the page, but the page stays in the tab order underneath
+  // it: tabbing out of the menu walked straight into links the visitor cannot
+  // see. `inert` takes the covered page out of focus and pointer reach for the
+  // duration; browsers without it ignore the property and behave as before.
+  const page = [
+    document.querySelector('main'),
+    document.querySelector('.header'),
+    document.querySelector('.footer'),
+  ].filter(Boolean);
+
+  const setPageInert = (inert) => {
+    page.forEach((node) => {
+      node.inert = inert;
+    });
+  };
+
   const timeline = gsap.timeline({
     paused: true,
     onReverseComplete: () => {
@@ -57,20 +73,27 @@ export function initMenu() {
 
     if (open) {
       lockPage(true);
+      setPageInert(true);
       if (reduced) timeline.progress(1).pause();
       else timeline.play();
       return;
     }
 
+    setPageInert(false);
+
     if (reduced) {
       timeline.progress(0).pause();
       root.setAttribute('aria-hidden', 'true');
       lockPage(false);
+      toggle.focus({ preventScroll: true });
       return;
     }
 
     // the exit is the same gesture run backwards, never a faster second one
     timeline.reverse();
+    // focus lives in the overlay while it is open, so it has to come back to
+    // the control that owns it instead of being dropped on a hidden link
+    toggle.focus({ preventScroll: true });
   };
 
   toggle.addEventListener('click', () => setState(!open));
@@ -91,5 +114,6 @@ export function initMenu() {
     toggle.setAttribute('aria-expanded', 'false');
     toggle.setAttribute('aria-label', 'Menu');
     lockPage(false);
+    setPageInert(false);
   });
 }

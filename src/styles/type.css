@@ -105,3 +105,18 @@ body:has(.header .hbtn:hover, .footer .hbtn:hover) :is(.header, .footer) .hbtn:n
 body:has(.header .hbtn:hover, .footer .hbtn:hover) :is(.header, .footer) .hbtn:hover {
   opacity: 1;
 }
+
+/* One focus ring for every control in the page, drawn in the same hairline the
+   guides use. The browser's default 1px auto ring was hard to find against the
+   difference-blended header and the dimmed lists. */
+.hbtn:focus-visible,
+.menu-toggle:focus-visible,
+.rows .row:focus-visible {
+  outline: 1px solid currentColor;
+  outline-offset: 6px;
+}
+
+/* a row is a full-width grid line: the ring hugs its own row, not the list */
+.rows .row:focus-visible {
+  outline-offset: 2px;
+}
