@@ -25,20 +25,46 @@ export function initLabHint() {
   // whatever is drawn into it, so the teaser is built once it is within a
   // screen of the viewport: the plates are in place long before it is seen.
   let started = false;
+  let mounting = false;
   let near = null;
   let seen = null;
 
-  const begin = (defer) => {
+  const run = () => {
+    // nothing left to upgrade: the plates are already on their way
+    if (seen) seen.disconnect();
+    seen = null;
+    // the urgent path can arrive while the deferred one is already running
+    if (mounting) return;
+    mounting = true;
+    mount(cluster);
+  };
+
+  const begin = (urgent) => {
+    if (mounting) {
+      if (near) near.disconnect();
+      near = null;
+      return;
+    }
+
+    if (near) near.disconnect();
+    near = null;
+
+    // Already on screen (a jump link, a fast scroll, a restored position): the
+    // plates have to start loading now. Waiting for the idle queue and the
+    // scroll to settle is what left the cluster empty exactly when it was first
+    // looked at. The deferred path still applies when the section is only near.
+    if (urgent) {
+      run();
+      return;
+    }
+
     if (started) return;
     started = true;
-    if (near) near.disconnect();
-    if (seen) seen.disconnect();
-    if (defer) whenIdle(() => whenScrollSettled(() => mount(cluster)), 400);
-    else mount(cluster);
+    whenIdle(() => whenScrollSettled(run), 400);
   };
 
   if (typeof IntersectionObserver !== 'function') {
-    begin(false);
+    begin(true);
     return;
   }
 
@@ -46,7 +72,7 @@ export function initLabHint() {
   // happen while the section is still out of sight, off the scroll's frames
   near = new IntersectionObserver(
     (entries) => {
-      if (entries.some((entry) => entry.isIntersecting)) begin(true);
+      if (entries.some((entry) => entry.isIntersecting)) begin(false);
     },
     { rootMargin: '1200px 0px' },
   );
@@ -54,7 +80,7 @@ export function initLabHint() {
   // already on screen, through a jump link or an unusually tall viewport:
   // there is nothing to wait for
   seen = new IntersectionObserver((entries) => {
-    if (entries.some((entry) => entry.isIntersecting)) begin(false);
+    if (entries.some((entry) => entry.isIntersecting)) begin(true);
   });
 
   near.observe(cluster);

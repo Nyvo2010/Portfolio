@@ -142,6 +142,9 @@ async function boot() {
     relayoutType();
     if (aboutLines) aboutLines();
     lineReveals();
+    // a viewport change can bring a block into view that was below the fold
+    // when the reveals were built: rebuild them so nothing is left at opacity 0
+    softReveals();
     renderGrainText();
   });
 

@@ -103,7 +103,17 @@ function playHero() {
   else if (timeline.progress() === 0 && !timeline.isActive()) timeline.play();
 }
 
-/** Everything smaller fades and rises. */
+/**
+ * Everything smaller fades and rises.
+ *
+ * Safe to call again: it tears down the triggers and timelines of the previous
+ * pass first. The layout pass calls it for that reason - a viewport change can
+ * bring a block that was below the fold into view while its timeline is still
+ * sitting at its start, and ScrollTrigger refreshing does not replay a
+ * `toggleActions` that was never armed. Rebuilding with the explicit in-view
+ * check below is what puts that block on screen instead of leaving it at
+ * opacity 0.
+ */
 export function softReveals() {
   clearSoftTriggers();
   // a layout pass that lands after the visitor asked for less motion still has

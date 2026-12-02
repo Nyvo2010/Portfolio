@@ -91,6 +91,9 @@ async function boot() {
     applyScale();
     relayoutType();
     lineReveals();
+    // rebuild the soft reveals, so a viewport change cannot leave a block that
+    // came into view sitting at opacity 0
+    softReveals();
     renderGrainText();
   });
 
