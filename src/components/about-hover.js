@@ -1,15 +1,17 @@
 import { gsap } from 'gsap';
 import { DUR, EASE } from '../lib/motion.js';
 import { isVideo, watchInViewVideos } from '../lib/media.js';
+import { env } from '../lib/env.js';
 
 /**
  * Hovering certain words in the about copy reveals a related image floating in
  * the centre of the section, magnetically following the cursor like the project
  * rows' media. The rest of the copy dims so the word reads on its own.
+ *
+ * A thumb has no hover, so on touch the same words answer a tap: one tap shows
+ * the image, the same word again (or a tap anywhere else) puts it away.
  */
 export function initAboutHover() {
-  if (window.matchMedia('(hover: none)').matches) return;
-
   const section = document.querySelector('#about');
   const media = section && section.querySelector('.about__media');
   if (!section || !media) return;
@@ -18,6 +20,12 @@ export function initAboutHover() {
   if (!words.length) return;
 
   const lead = section.querySelector('.about__body .lead');
+  const cue = section.querySelector('.about__click');
+  const coarse = window.matchMedia('(hover: none)').matches;
+  const reduced = env().reduced;
+
+  // the cue names the gesture the copy actually answers to
+  if (coarse && cue) cue.textContent = '(Tap)';
 
   gsap.set(media, { xPercent: -50, yPercent: -50, opacity: 0, scale: 0.94 });
 
@@ -27,6 +35,7 @@ export function initAboutHover() {
   let current = null;
 
   const show = (word, src) => {
+    if (current === word) return;
     media.innerHTML = isVideo(src)
       ? `<video src="${src}" data-autoplay loop muted playsinline preload="metadata"></video>`
       : `<img src="${src}" alt="" loading="eager" decoding="async" />`;
@@ -38,6 +47,7 @@ export function initAboutHover() {
   };
 
   const hide = () => {
+    if (!current) return;
     current = null;
     words.forEach((item) => item.classList.remove('is-active'));
     if (lead) lead.classList.remove('is-word-hover');
@@ -45,10 +55,37 @@ export function initAboutHover() {
   };
 
   const magnet = (event) => {
+    // the image following the cursor is movement, not a state change
+    if (reduced) return;
     const rect = section.getBoundingClientRect();
     magnetX((event.clientX - (rect.left + rect.width / 2)) * 0.08);
     magnetY((event.clientY - (rect.top + rect.height / 2)) * 0.08);
   };
+
+  if (coarse) {
+    words.forEach((word) => {
+      word.addEventListener('click', () => {
+        if (current === word) hide();
+        else show(word, word.dataset.image);
+      });
+    });
+
+    // a tap on anything that is not a word (or on the copy between words)
+    // dismisses the image instead of leaving it behind
+    document.addEventListener(
+      'pointerdown',
+      (event) => {
+        if (!current) return;
+        const target = event.target instanceof Element ? event.target.closest('.about__word') : null;
+        if (!target) hide();
+      },
+      { passive: true },
+    );
+
+    window.addEventListener('scroll', hide, { passive: true });
+    window.addEventListener('blur', hide);
+    return;
+  }
 
   words.forEach((word) => {
     word.addEventListener('pointerenter', () => {

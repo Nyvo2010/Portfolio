@@ -38,6 +38,16 @@
   transition: color var(--motion-base) var(--ease-out);
 }
 
+/* a thumb taps a word instead of hovering it: no tap highlight, and no 300ms
+   double-tap-zoom guess sitting between the tap and the image */
+@media (hover: none) {
+  .about__word {
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+    cursor: pointer;
+  }
+}
+
 .about__word.is-active {
   color: var(--fg);
 }
@@ -68,8 +78,11 @@
   background: #141414;
   pointer-events: none;
   opacity: 0;
+  /* GSAP owns the transform and opacity of this element (it also carries the
+     magnet): a CSS transition on the same properties smoothed every frame of
+     that tween again, so the image lagged behind the cursor and the fade ran
+     at twice its duration */
   transform: translate(-50%, -50%) scale(0.94);
-  transition: opacity var(--motion-base) var(--ease-out), transform var(--motion-base) var(--ease-out);
 }
 
 .about__media img,

@@ -141,7 +141,15 @@
   .about__body {
     max-width: none;
     margin-top: 0;
-    text-indent: 4em;
+    text-indent: 0;
+  }
+
+  /* the copy sets its own 8em indent in about.css, which no inherited value
+     can override; at phone type that was nearly the whole column, so the
+     first line started on an empty line of its own. One word of indent reads
+     as a paragraph break without pushing the copy off the column. */
+  .about__body .lead {
+    text-indent: 1.2em;
   }
 
   .about__portrait {
@@ -217,7 +225,7 @@
   .about-page__lead {
     grid-column: 1 / 13;
     margin-top: calc(28 * var(--s));
-    text-indent: 2.6em;
+    text-indent: 1.2em;
   }
 
   .about-story__portrait,
