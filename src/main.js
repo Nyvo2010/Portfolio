@@ -21,7 +21,7 @@ import { fitText } from './lib/fit.js';
 import { initScale } from './lib/scale.js';
 import { lineReveals, softReveals, heroIntro } from './lib/reveal.js';
 import { initLayout, onLayout } from './lib/layout.js';
-import { splitLines, unsplit } from './lib/split.js';
+import { splitGroup, unsplit } from './lib/split.js';
 import { initGrainText, renderGrainText } from './lib/grain-text.js';
 import { initGrainImages } from './lib/grain-image.js';
 import { nextFrame } from './lib/env.js';
@@ -50,14 +50,15 @@ function fitDisplays() {
 const mobile = window.matchMedia('(max-width: 860px)');
 
 function splitAll() {
-  document.querySelectorAll(SPLIT).forEach((el) => {
-    // a phone has no width for one element per rendered line: the type wraps to
-    // a word or two, and justifying those lines opens gaps wide enough to read
-    // as broken. There the browser owns the line breaks, and the grain effect
-    // (which paints one canvas per line) sits out.
-    if (mobile.matches) unsplit(el);
-    else splitLines(el);
-  });
+  const blocks = [...document.querySelectorAll(SPLIT)];
+
+  // a phone has no width for one element per rendered line: the type wraps to
+  // a word or two, and justifying those lines opens gaps wide enough to read
+  // as broken. There the browser owns the line breaks, and the grain effect
+  // (which paints one canvas per line) sits out.
+  if (mobile.matches) blocks.forEach((el) => unsplit(el));
+  // one measurement pass for the whole page, not one layout per heading
+  else splitGroup(blocks);
 }
 
 /**

@@ -87,8 +87,19 @@
 
 /* dim inactive rows on hover, like the header buttons (desktop only) */
 @media (hover: hover) {
+  /* the whole list dimming or coming back is a settle, not a reaction: the
+     slower band and the symmetric curve let it cross-fade. See the switching
+     rule below for what happens between two rows. */
   .rows .row {
-    transition: opacity var(--motion-base) var(--ease-out);
+    transition: opacity var(--motion-slow) var(--ease-in-out);
+  }
+
+  /* Moving from one row to another is a hand-over, not the list dimming: the
+     row that gives up the highlight and the one that takes it change quickly,
+     so the pair does not lag behind the cursor. Set while the list is already
+     lit (see src/components/rows.js). */
+  .rows.is-switching .row {
+    transition-duration: var(--motion-fast);
   }
 
   .rows:hover .row:not(.is-active) {

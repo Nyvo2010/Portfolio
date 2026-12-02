@@ -14,7 +14,7 @@ import { env, whenIdle } from '../lib/env.js';
 import { onLayout } from '../lib/layout.js';
 import { projects, stack } from '../data.js';
 import { projectHref } from 'virtual:project-pages';
-import { isVideo } from '../lib/media.js';
+import { isVideo, watchInViewVideos } from '../lib/media.js';
 
 const ICONS = {
   vscode: { path: vsCodePath },
@@ -46,7 +46,7 @@ function mediaFor(item, kind) {
     return `<div class="plate plate--photo">
       <video
         src="${src}"
-        autoplay
+        data-autoplay
         loop
         muted
         playsinline
@@ -114,11 +114,33 @@ function interact(root, items, kind, box, media) {
   // the bar stands a little taller than the row it marks and stays centred on
   // the line, so it reads as a highlight around the text, not a text box
   const BOX_GROW = 1.18;
-  const boxRect = (row) => {
-    const rowRect = row.getBoundingClientRect();
+
+  // Row boxes are measured once per hover, not once per pointer event. The
+  // highlight writes classes and styles, so reading every row's rect again on
+  // the next move forced a fresh layout for each step of the cursor. The cache
+  // is dropped as soon as the page moves under the list.
+  let geometry = null;
+
+  const measure = () => {
     const listRect = root.getBoundingClientRect();
+    geometry = {
+      top: listRect.top,
+      boxes: rows.map((row) => {
+        const rect = row.getBoundingClientRect();
+        return { top: rect.top, height: rect.height };
+      }),
+    };
+    return geometry;
+  };
+
+  const boxes = () => geometry || measure();
+
+  const boxRect = (index) => {
+    const { top, boxes: rowBoxes } = boxes();
+    const rowRect = rowBoxes[index];
+    if (!rowRect) return null;
     const height = rowRect.height * BOX_GROW;
-    return { y: rowRect.top - listRect.top - (height - rowRect.height) / 2, height };
+    return { y: rowRect.top - top - (height - rowRect.height) / 2, height };
   };
 
   // the gaps between rows still belong to the list: inside the list the bar
@@ -127,8 +149,7 @@ function interact(root, items, kind, box, media) {
   const nearest = (clientY) => {
     let best = -1;
     let bestDistance = Infinity;
-    rows.forEach((row, index) => {
-      const rect = row.getBoundingClientRect();
+    boxes().boxes.forEach((rect, index) => {
       const distance = Math.abs(clientY - (rect.top + rect.height / 2));
       if (distance < bestDistance) {
         bestDistance = distance;
@@ -142,6 +163,8 @@ function interact(root, items, kind, box, media) {
     if (!open) return;
     open = false;
     current = -1;
+    // back to the list-wide duration: the undim is the whole list settling
+    root.classList.remove('is-switching');
     rows.forEach((row) => row.classList.remove('is-active'));
     // the highlight lingers on its way out: a fast fade read as a flicker
     gsap.to(box, { opacity: 0, duration: DUR.slow, ease: EASE.in, overwrite: 'auto' });
@@ -202,6 +225,7 @@ function interact(root, items, kind, box, media) {
     const inner = plate.querySelector('img, video') || plate;
 
     media.append(plate);
+    watchInViewVideos(media);
     gsap.fromTo(
       plate,
       { clipPath: 'inset(100% 0% 0% 0%)' },
@@ -232,12 +256,18 @@ function interact(root, items, kind, box, media) {
     const changed = index !== current;
 
     if (changed) {
+      // the list was already lit, so this is one row handing the highlight to
+      // another: both run on the quick duration instead of the slow list settle
+      if (open) root.classList.add('is-switching');
+
       current = index;
       rows.forEach((item, i) => item.classList.toggle('is-active', i === index));
-      const { y, height } = boxRect(row);
+      const rect = boxRect(index);
 
-      boxY(y);
-      boxScale(height);
+      if (rect) {
+        boxY(rect.y);
+        boxScale(rect.height);
+      }
       swapMedia(index);
     }
 
@@ -264,7 +294,15 @@ function interact(root, items, kind, box, media) {
       select(row ? rows.indexOf(row) : nearest(event.clientY), event);
     }, { passive: true });
     root.addEventListener('pointerleave', hide);
-    window.addEventListener('scroll', hide, { passive: true });
+    window.addEventListener(
+      'scroll',
+      () => {
+        // the list has moved under the cursor: its boxes are stale
+        geometry = null;
+        hide();
+      },
+      { passive: true },
+    );
     window.addEventListener('blur', hide);
   } else {
     root.addEventListener('click', (event) => {
@@ -277,9 +315,10 @@ function interact(root, items, kind, box, media) {
   }
 
   onLayout(() => {
+    geometry = null;
     if (!open || current < 0) return;
-    const { y, height } = boxRect(rows[current]);
-    gsap.set(box, { y, scaleY: height });
+    const rect = boxRect(current);
+    if (rect) gsap.set(box, { y: rect.y, scaleY: rect.height });
   });
 }
 

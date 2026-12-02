@@ -316,35 +316,40 @@ function buildNoise(length) {
   return out;
 }
 
-const lowerLut = new Uint8Array(256);
-const mixLut = new Float32Array(256);
+/**
+ * Which two cached levels a 0..255 blur field lands between, and how far. The
+ * tables depend only on the number of levels, so they are built once with the
+ * canvas instead of on every repaint.
+ */
+function blendLuts(top) {
+  const lower = new Uint8Array(256);
+  const mix = new Float32Array(256);
+
+  for (let q = 0; q < 256; q += 1) {
+    const f = (q / 255) * top;
+    let at = f | 0;
+    if (at >= top) at = top - 1;
+    lower[q] = at;
+    mix[q] = f - at;
+  }
+
+  return { lower, mix };
+}
 
 /**
- * Blends the cached blur levels at the current pointer position and writes the
+ * Blends the cached blur levels at the given pointer weight and writes the
  * pixels back into the canvas. The two mirrored ramps are folded together per
  * pixel (integer only), and the resulting 0..255 field drives the same
  * run-based blend as the static effect.
  */
-function paintRows(cache, start, end) {
-  const { levels, near, far, noise, pixels } = cache;
-  const top = levels.length - 1;
-  const px = clamp(pointerX, 0, 1);
-  const py = clamp(pointerY, 0, 1);
-
-  for (let q = 0; q < 256; q += 1) {
-    const f = (q / 255) * top;
-    let lower = f | 0;
-    if (lower >= top) lower = top - 1;
-    lowerLut[q] = lower;
-    mixLut[q] = f - lower;
-  }
+function paintRows(cache, start, end, weight) {
+  const { levels, near, far, noise, pixels, lowerLut, mixLut } = cache;
 
   // the side the cursor is on loses blur, the opposite side gains it. Both
   // axes contribute equally: right/down hands the blur to the top-left,
   // left/up hands it back to the bottom-right.
-  const towardFar = (px + py) * 0.5;
-  const toFarWeight = (towardFar * 256) | 0;
-  const toNearWeight = 256 - toFarWeight;
+  const toFarWeight = weight;
+  const toNearWeight = 256 - weight;
 
   let aFrom = levels[0];
   let aTo = levels[1];
@@ -373,8 +378,18 @@ function paintRows(cache, start, end) {
 /** Blur this small is invisible: the canvas is grain only, never re-blended. */
 const isSharp = (sigmas) => sigmas.every((sigma) => sigma < 0.3);
 
-const weightNow = () =>
-  ((clamp(pointerX, 0, 1) + clamp(pointerY, 0, 1)) * 0.5 * 256) | 0;
+/**
+ * The pointer weight, quantised. Every step of it repaints whole canvases - a
+ * hero line is well over a megapixel of per-pixel blending - and a slow sweep
+ * crossed all 256 of them. Sixty-four steps is a 64th of the level range per
+ * step, under what the eye can see, for roughly a quarter of the repaints.
+ */
+const WEIGHT_STEP = 4;
+
+const weightNow = () => {
+  const weight = ((clamp(pointerX, 0, 1) + clamp(pointerY, 0, 1)) * 0.5 * 256) | 0;
+  return weight - (weight % WEIGHT_STEP);
+};
 
 function paintStaticRows(cache, start, end) {
   const { levels, noise, pixels } = cache;
@@ -384,12 +399,12 @@ function paintStaticRows(cache, start, end) {
 
 function paint(ctx, cache) {
   if (cache.near) {
-    // the blend is quantised to 256 pointer weights, so a move that lands on
-    // the same weight would repaint identical pixels
+    // the blend is quantised to pointer weight steps, so a move that lands on
+    // the same step would repaint identical pixels
     const weight = weightNow();
     if (cache.weight === weight) return;
     cache.weight = weight;
-    paintRows(cache, 0, cache.count);
+    paintRows(cache, 0, cache.count, weight);
   } else {
     paintStaticRows(cache, 0, cache.count);
   }
@@ -430,11 +445,14 @@ function finish(ctx, { cw, ch, pad, W, sigmas, linePx, blockPx }) {
   }
 
   const image = new ImageData(cw, ch);
+  const luts = blendLuts(sigmas.length - 1);
   const cache = {
     ctx,
     levels,
     near: ramps && ramps.near,
     far: ramps && ramps.far,
+    lowerLut: luts.lower,
+    mixLut: luts.mix,
     noise: buildNoise(count),
     image,
     pixels: new Uint32Array(image.data.buffer),
@@ -499,11 +517,14 @@ async function finishAsync(ctx, { cw, ch, pad, W, sigmas, linePx, blockPx }) {
   const image = new ImageData(cw, ch);
   const near = sharp ? null : new Uint8Array(count);
   const far = sharp ? null : new Uint8Array(count);
+  const luts = blendLuts(sigmas.length - 1);
   const cache = {
     ctx,
     levels,
     near,
     far,
+    lowerLut: luts.lower,
+    mixLut: luts.mix,
     noise: buildNoise(count),
     image,
     pixels: new Uint32Array(image.data.buffer),
@@ -516,6 +537,11 @@ async function finishAsync(ctx, { cw, ch, pad, W, sigmas, linePx, blockPx }) {
   // One small-buffer row feeds two output rows. Expanding every level, building
   // the ramp and blending the same band in one pass keeps the number of frames
   // low while every task stays bounded.
+  const weight = weightNow();
+  // the canvas will hold this weight once the loop finishes, so a repaint that
+  // lands mid-pass does not blend the same weight twice
+  cache.weight = weight;
+
   const rowsSmall = Math.max(1, Math.floor(CHUNK_PIXELS / Math.max(1, cw * 2)));
   for (let sy = 0; sy < hh; sy += rowsSmall) {
     const ey = Math.min(hh, sy + rowsSmall);
@@ -529,7 +555,7 @@ async function finishAsync(ctx, { cw, ch, pad, W, sigmas, linePx, blockPx }) {
         upsampleInto(blurredLevels[i], hw, hh, cw, ch, levels[i], sy, ey);
       }
       buildRampRows(columns, columnsFar, near, far, cw, pad, linePx, blockPx, y0, y1);
-      paintRows(cache, y0 * cw, y1 * cw);
+      paintRows(cache, y0 * cw, y1 * cw, weight);
     }
     await paintPause();
   }
@@ -787,6 +813,11 @@ const HOVER_FINE = '(hover: hover) and (pointer: fine)';
 // picked up by the next frame, so the whole block still lands on the target.
 const FRAME_BUDGET = env().weak ? 4 : 8;
 
+// The blend is quantised (see weightNow), so a pointer a fraction of a step
+// away paints the same pixels as one that has arrived: settle there instead of
+// repainting whole canvases for the last frames of the ease.
+const SETTLE = 0.02;
+
 let queue = null;
 let scrollingUntil = 0;
 let scrollTimer = 0;
@@ -803,7 +834,7 @@ function tick() {
 
   const dx = targetX - pointerX;
   const dy = targetY - pointerY;
-  const moving = Math.abs(dx) > 0.0015 || Math.abs(dy) > 0.0015;
+  const moving = Math.abs(dx) > SETTLE || Math.abs(dy) > SETTLE;
 
   if (moving) {
     pointerX += dx * 0.16;
@@ -844,8 +875,8 @@ function onScroll() {
     scrollTimer = 0;
     if (rafId) return;
     if (
-      Math.abs(targetX - pointerX) > 0.0015 ||
-      Math.abs(targetY - pointerY) > 0.0015 ||
+      Math.abs(targetX - pointerX) > SETTLE ||
+      Math.abs(targetY - pointerY) > SETTLE ||
       queue
     ) {
       rafId = requestAnimationFrame(tick);

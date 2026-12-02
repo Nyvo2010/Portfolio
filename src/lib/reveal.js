@@ -1,17 +1,26 @@
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { DUR, DIST, EASE, STAGGER, forTravel } from './motion.js';
+import { DUR, DIST, EASE, STAGGER, designPx, forTravel } from './motion.js';
 
 export const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const timelines = new Map();
 const lineTriggers = [];
 const softTriggers = [];
+const softTimelines = [];
 let heroPlayed = false;
 
+/**
+ * The soft reveals are rebuilt on every relayout. Killing only their triggers
+ * left the timelines alive: each pass added another paused timeline writing the
+ * same opacity and offset to the same elements, and whichever one ran last
+ * decided what the next reveal started from.
+ */
 function clearSoftTriggers() {
   softTriggers.forEach((trigger) => trigger.kill());
   softTriggers.length = 0;
+  softTimelines.forEach((timeline) => timeline.kill());
+  softTimelines.length = 0;
 }
 
 function buildTimeline(el) {
@@ -85,7 +94,7 @@ export function lineReveals() {
 }
 
 /** Hero lines, played once the loader starts lifting. */
-export function playHero() {
+function playHero() {
   heroPlayed = true;
   const el = document.querySelector('.hero [data-split]');
   const timeline = el && timelines.get(el);
@@ -96,9 +105,10 @@ export function playHero() {
 
 /** Everything smaller fades and rises. */
 export function softReveals() {
-  if (reduced()) return;
-
   clearSoftTriggers();
+  // a layout pass that lands after the visitor asked for less motion still has
+  // to drop the triggers and timelines the previous pass built
+  if (reduced()) return;
 
   // Paused timelines with an explicit in-view check, mirroring lineReveals:
   // elements already in the reading zone show immediately instead of waiting
@@ -115,6 +125,7 @@ export function softReveals() {
       ease: EASE.out,
       clearProps: 'opacity,transform',
     });
+    softTimelines.push(timeline);
 
     const shown = el.getBoundingClientRect().top < window.innerHeight * 0.92;
     timeline.progress(shown ? 1 : 0);
@@ -129,29 +140,58 @@ export function softReveals() {
     );
   });
 
+  // One cascade per list: the rows rise after each other on a fixed stagger
+  // from the moment the list is in view, rather than each row waiting for its
+  // own entrance. Leaving the way it came in is the same cascade reversed.
+  // Where the list has to be before its cascade starts, as a share of the
+  // viewport height. At 92% only the bottom edge of the list had entered, so
+  // every row finished rising while it was still out of sight and the list
+  // simply appeared already in place.
+  const ROWS_START = 0.82;
+
   document.querySelectorAll('[data-rows]').forEach((list) => {
     const rows = list.querySelectorAll('.row');
     if (!rows.length) return;
 
     const timeline = gsap.timeline({ paused: true });
-    timeline.from(rows, {
-      y: DIST.row,
-      opacity: 0,
-      duration: forTravel(DIST.row),
-      stagger: STAGGER.row,
-      ease: EASE.out,
-      // hand opacity back to the stylesheet once the reveal is done, so the
-      // hover dim can take over instead of fighting an inline value
-      clearProps: 'opacity',
-    });
+    // The lift lands on the same entrance curve as everything else: quick out
+    // of the gate, then a long settle. The previous curve started slowly and
+    // was fastest at the end, so most of the travel happened in the last few
+    // frames and read as a snap into place rather than as a rise.
+    timeline.from(
+      rows,
+      {
+        y: designPx(DIST.row),
+        duration: DUR.rows,
+        stagger: STAGGER.row,
+        ease: EASE.out,
+      },
+      0,
+    );
+    // the fade is over well before the lift settles, so each row is already
+    // solid while it is still travelling
+    timeline.from(
+      rows,
+      {
+        opacity: 0,
+        duration: DUR.base,
+        stagger: STAGGER.row,
+        ease: EASE.out,
+        // hand opacity back to the stylesheet once the reveal is done, so the
+        // hover dim can take over instead of fighting an inline value
+        clearProps: 'opacity',
+      },
+      0,
+    );
+    softTimelines.push(timeline);
 
-    const shown = list.getBoundingClientRect().top < window.innerHeight * 0.88;
+    const shown = list.getBoundingClientRect().top < window.innerHeight * ROWS_START;
     timeline.progress(shown ? 1 : 0);
 
     softTriggers.push(
       ScrollTrigger.create({
         trigger: list,
-        start: 'top 88%',
+        start: `top ${ROWS_START * 100}%`,
         toggleActions: 'play reverse play reverse',
         animation: timeline,
       }),

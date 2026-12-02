@@ -1,22 +1,64 @@
 /**
- * Shared media helpers for detecting video vs image sources and rendering them.
- * Used by lab canvas, lab hint, project gallery, rows hover, and project hero.
+ * Shared media helpers: telling video from image sources, and keeping a video
+ * from playing - and holding a decoder open - while it is off screen.
  */
 
 const VIDEO = /\.(webm|mp4|mov)(\?|#|$)/i;
-const IMAGE = /\.(avif|gif|jpe?g|png|webp)(\?|#|$)/i;
 
 export function isVideo(src = '') {
   return VIDEO.test(String(src));
 }
 
-export function isImage(src = '') {
-  return IMAGE.test(String(src));
+/* ---------- play only what is on screen ---------- */
+
+const SELECTOR = 'video[data-autoplay], video[autoplay]';
+const watched = new WeakSet();
+let observer = null;
+
+function play(video) {
+  const attempt = video.play();
+  if (attempt && typeof attempt.catch === 'function') attempt.catch(() => {});
 }
 
-export function isMedia(src = '') {
-  return isVideo(src) || isImage(src);
+function watch(video) {
+  if (!video || watched.has(video)) return;
+  watched.add(video);
+
+  // Playback is taken over here, so a video below the fold never starts
+  // decoding at load: it plays while it is on screen and pauses when it leaves.
+  // A page of looping clips used to hold one decoder per clip from first paint.
+  if (video.hasAttribute('autoplay')) {
+    video.autoplay = false;
+    video.removeAttribute('autoplay');
+  }
+
+  if (typeof IntersectionObserver !== 'function') {
+    play(video);
+    return;
+  }
+
+  if (!observer) {
+    observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) play(entry.target);
+          else entry.target.pause();
+        });
+      },
+      // a little lead, so a clip is already running when it scrolls in
+      { rootMargin: '200px 0px' },
+    );
+  }
+
+  observer.observe(video);
 }
+
+/** Starts and stops every autoplaying video under `root` as it enters view. */
+export function watchInViewVideos(root = document) {
+  if (!root || typeof root.querySelectorAll !== 'function') return;
+  root.querySelectorAll(SELECTOR).forEach(watch);
+}
+
 
 /**
  * Create a media element (img or video) from a source URL.

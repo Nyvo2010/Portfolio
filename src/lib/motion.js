@@ -9,13 +9,16 @@ export const DUR = {
   base: 0.22, // small panels, colour and opacity
   slow: 0.34, // chrome that travels: header, menu, plates
   large: 0.56, // page-level movement: display lines, the curtain
+  rows: 0.55, // the list cascade: one row's lift, not the whole sequence
   travel: 0.8, // long spatial moves: the lab camera
 };
 
-/** Distances, in the units the tweens use (px, or % of the element). */
+/** Distances, in the units the tweens use (px, or % of the element).
+ * Distances marked design are in the 1920 frame and go through designPx() below.
+ */
 export const DIST = {
   rise: 24,
-  row: 22,
+  row: 56, // design px: under one row pitch, so the rise reads as arriving
   header: 10,
   line: 55, // % of a display line's own height
 };
@@ -23,7 +26,7 @@ export const DIST = {
 /** Shared cadence for anything that arrives as a group. */
 export const STAGGER = {
   line: 0.055,
-  row: 0.045,
+  row: 0.05,
   menu: 0.04,
   card: 0.016,
 };
@@ -78,3 +81,11 @@ export const EASE = {
 /** Longer travel earns a little more time, inside the shared band. */
 export const forTravel = (px, min = DUR.base) =>
   Math.min(DUR.slow, Math.max(min, DUR.base + Math.max(0, px) / 240));
+
+/**
+ * A distance given in design pixels (the 1920 Figma frame) as current CSS
+ * pixels. Layout and type scale with the viewport, so a fixed px lift shrinks
+ * against the rows it sits in on a wide screen and swells on a narrow one.
+ */
+export const designPx = (n) =>
+  (n * (typeof document === 'undefined' ? 1920 : document.documentElement.clientWidth)) / 1920;

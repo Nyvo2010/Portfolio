@@ -55,7 +55,6 @@ button {
   --row-lh: calc(40 * var(--s));
 
   --display: calc(130 * var(--s));
-  --display-lh: calc(110 * var(--s));
 
   --lead: calc(72 * var(--s));
 
@@ -71,8 +70,6 @@ button {
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   /* elements visibly travelling between two states */
   --ease-in-out: cubic-bezier(0.76, 0, 0.24, 1);
-  /* continuous, non-interactive motion only */
-  --ease-linear: linear;
 }
 
 html {

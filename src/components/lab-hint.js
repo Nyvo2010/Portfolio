@@ -1,7 +1,8 @@
 import { labHome } from '../data.js';
 import { getLabPiecesBySlug } from '../lib/lab-pieces.js';
-import { isVideo } from '../lib/media.js';
+import { isVideo, watchInViewVideos } from '../lib/media.js';
 import { onLayout } from '../lib/layout.js';
+import { whenIdle, whenScrollSettled } from '../lib/env.js';
 
 /**
  * Five overlapping plates on the homepage. The slots are fixed so the cluster
@@ -14,10 +15,53 @@ const SLOT_WIDTHS = [27, 22, 23, 29, 27];
 /** Keeps a very tall piece inside the cluster frame without cropping it. */
 const widthFor = (item, base) => Math.min(base, 43 * (item.w / item.h));
 
-export async function initLabHint() {
+export function initLabHint() {
   const cluster = document.querySelector('[data-lab-cluster]');
   if (!cluster) return;
 
+  // The cluster sits two or three screens down. Probing its pieces here at
+  // boot decoded all five of those images while the hero was still painting,
+  // and that time came straight out of the grain. The frame keeps its size
+  // whatever is drawn into it, so the teaser is built once it is within a
+  // screen of the viewport: the plates are in place long before it is seen.
+  let started = false;
+  let near = null;
+  let seen = null;
+
+  const begin = (defer) => {
+    if (started) return;
+    started = true;
+    if (near) near.disconnect();
+    if (seen) seen.disconnect();
+    if (defer) whenIdle(() => whenScrollSettled(() => mount(cluster)), 400);
+    else mount(cluster);
+  };
+
+  if (typeof IntersectionObserver !== 'function') {
+    begin(false);
+    return;
+  }
+
+  // a screen of lead, so the probe, the image loads and the first layout all
+  // happen while the section is still out of sight, off the scroll's frames
+  near = new IntersectionObserver(
+    (entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) begin(true);
+    },
+    { rootMargin: '1200px 0px' },
+  );
+
+  // already on screen, through a jump link or an unusually tall viewport:
+  // there is nothing to wait for
+  seen = new IntersectionObserver((entries) => {
+    if (entries.some((entry) => entry.isIntersecting)) begin(false);
+  });
+
+  near.observe(cluster);
+  seen.observe(cluster);
+}
+
+async function mount(cluster) {
   let ordered = [];
   try {
     ordered = (await getLabPiecesBySlug(labHome)).slice(0, COUNT);
@@ -35,7 +79,7 @@ export async function initLabHint() {
           src="${item.src}"
           width="${item.w}"
           height="${item.h}"
-          autoplay
+          data-autoplay
           loop
           muted
           playsinline
@@ -63,6 +107,9 @@ export async function initLabHint() {
       </a>`;
     })
     .join('');
+
+  // the plates start/stop with the section, not with the page load
+  watchInViewVideos(cluster);
 
   const cards = [...cluster.querySelectorAll('.lab-card')];
   const copy = cluster.closest('.lab-hint');

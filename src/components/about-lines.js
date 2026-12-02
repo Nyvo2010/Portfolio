@@ -55,11 +55,18 @@ export function initAboutLines() {
   if (!lead) return () => {};
 
   let trigger = null;
+  let timeline = null;
 
   const build = () => {
     if (trigger) {
       trigger.kill();
       trigger = null;
+    }
+    // the timeline belongs to the words of the previous split: it outlived its
+    // trigger and kept writing to nodes this pass replaces
+    if (timeline) {
+      timeline.kill();
+      timeline = null;
     }
 
     unsplitWords(lead);
@@ -84,7 +91,7 @@ export function initAboutLines() {
 
     gsap.set(words, { yPercent: DIST.line, opacity: 0 });
 
-    const timeline = gsap.timeline({ paused: true });
+    timeline = gsap.timeline({ paused: true });
     lines.forEach((line, index) => {
       timeline.to(
         line,
@@ -94,13 +101,15 @@ export function initAboutLines() {
     });
 
     // a relayout can land with the copy already in the reading zone: show it
-    // now instead of waiting for a trigger that refresh does not replay
+    // now instead of waiting for a trigger that refresh does not replay. The
+    // threshold is the one the display lines use, so the copy and the headings
+    // beside it cannot disagree about whether they are in view.
     const shown = lead.getBoundingClientRect().top < window.innerHeight * 0.92;
     timeline.progress(shown ? 1 : 0);
 
     trigger = ScrollTrigger.create({
       trigger: lead,
-      start: 'top 88%',
+      start: 'top 92%',
       toggleActions: 'play reverse play reverse',
       animation: timeline,
     });

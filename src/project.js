@@ -13,9 +13,10 @@ import { initPageTransition } from './components/page-transition.js';
 import { initHeader } from './components/header.js';
 import { initScale } from './lib/scale.js';
 import { fitText } from './lib/fit.js';
+import { watchInViewVideos } from './lib/media.js';
 import { initLayout, onLayout } from './lib/layout.js';
 import { lineReveals, softReveals, introHeader } from './lib/reveal.js';
-import { splitLines, unsplit } from './lib/split.js';
+import { splitGroup, unsplit } from './lib/split.js';
 import { initGrainText, renderGrainText } from './lib/grain-text.js';
 import { nextFrame, wait } from './lib/env.js';
 
@@ -30,11 +31,12 @@ const mobile = window.matchMedia('(max-width: 860px)');
 const SPLIT = '[data-split]';
 
 function splitAll() {
-  document.querySelectorAll(SPLIT).forEach((el) => {
-    // a phone has no width for one element per rendered line
-    if (mobile.matches) unsplit(el);
-    else splitLines(el);
-  });
+  const blocks = [...document.querySelectorAll(SPLIT)];
+
+  // a phone has no width for one element per rendered line
+  if (mobile.matches) blocks.forEach((el) => unsplit(el));
+  // one measurement pass for the whole page, not one layout per heading
+  else splitGroup(blocks);
 }
 
 function fitDisplays() {
@@ -66,6 +68,8 @@ function safe(label, fn) {
 async function boot() {
   safe('links', initLinks);
   safe('page transition', initPageTransition);
+  // gallery clips wait until they are on screen instead of all starting at load
+  safe('videos', () => watchInViewVideos());
   safe('clock', initClock);
   safe('menu', initMenu);
 

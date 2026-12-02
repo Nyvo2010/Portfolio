@@ -4,10 +4,6 @@ const escape = (value) =>
   value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 /**
- * Rebuilds a text block as one element per rendered line. Justified blocks keep
- * their justification because every non-final line is justified to full width.
- */
-/**
  * Puts a block back to plain, naturally wrapping text, and drops the grain
  * canvases that were painted per line.
  */
@@ -19,35 +15,53 @@ export function unsplit(el) {
   el.classList.remove('is-split', 'is-grain', 'is-grain--block');
 }
 
-export function splitLines(el) {
-  if (!el) return 0;
+/**
+ * Splits a group of blocks in one measurement pass.
+ *
+ * Reading a word's position forces the browser to lay the page out, so the
+ * single-block version pays a full page layout per heading: closing one block
+ * invalidates the layout again before the next one is measured. Writing every
+ * word first, reading every word, then closing every block measures the whole
+ * page once instead, and the output is byte-for-byte the same.
+ */
+export function splitGroup(elements) {
+  const jobs = [];
 
-  if (!el.hasAttribute(ORIGINAL)) {
-    el.setAttribute(ORIGINAL, el.textContent.replace(/\s+/g, ' ').trim());
-  }
+  elements.forEach((el) => {
+    if (!el) return;
 
-  const words = el.getAttribute(ORIGINAL).split(' ');
-  el.classList.remove('is-split');
-  el.innerHTML = words.map((word) => `<span class="w">${escape(word)}</span>`).join(' ');
-
-  const spans = [...el.querySelectorAll('.w')];
-  const groups = [];
-  let top = null;
-
-  spans.forEach((span) => {
-    const y = Math.round(span.offsetTop);
-    if (top === null || Math.abs(y - top) > 1) {
-      groups.push([]);
-      top = y;
+    if (!el.hasAttribute(ORIGINAL)) {
+      el.setAttribute(ORIGINAL, el.textContent.replace(/\s+/g, ' ').trim());
     }
-    groups[groups.length - 1].push(span.textContent);
+
+    const words = el.getAttribute(ORIGINAL).split(' ');
+    el.classList.remove('is-split');
+    el.innerHTML = words.map((word) => `<span class="w">${escape(word)}</span>`).join(' ');
+
+    jobs.push({ el, spans: [...el.querySelectorAll('.w')], groups: [] });
   });
 
-  el.innerHTML = groups
-    .map((line) => `<span class="ln"><span class="ln__i">${escape(line.join(' '))}</span></span>`)
-    .join('');
-  el.classList.add('is-split');
-  el.classList.remove('is-grain', 'is-grain--block');
+  // every word is already in place: all of these reads share one layout
+  jobs.forEach((job) => {
+    let top = null;
 
-  return groups.length;
+    job.spans.forEach((span) => {
+      const y = Math.round(span.offsetTop);
+      if (top === null || Math.abs(y - top) > 1) {
+        job.groups.push([]);
+        top = y;
+      }
+      job.groups[job.groups.length - 1].push(span.textContent);
+    });
+  });
+
+  return jobs.map((job) => {
+    job.el.innerHTML = job.groups
+      .map((line) => `<span class="ln"><span class="ln__i">${escape(line.join(' '))}</span></span>`)
+      .join('');
+    job.el.classList.add('is-split');
+    job.el.classList.remove('is-grain', 'is-grain--block');
+
+    return job.groups.length;
+  });
 }

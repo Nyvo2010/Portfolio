@@ -1,6 +1,7 @@
 import { gsap } from 'gsap';
 import { DUR, EASE, STAGGER } from '../lib/motion.js';
 import { prefersReducedMotion } from '../lib/env.js';
+import { watchInViewVideos } from '../lib/media.js';
 import { onLayout } from '../lib/layout.js';
 
 /**
@@ -182,7 +183,9 @@ export function initLabCanvas(pieces = []) {
             video.src = item.src;
             video.width = item.w;
             video.height = item.h;
-            video.autoplay = true;
+            // playback belongs to the in-view watcher: on a fixed canvas most
+            // of these are off screen, and each one that plays holds a decoder
+            video.setAttribute('data-autoplay', '');
             video.loop = true;
             video.muted = true;
             video.defaultMuted = true;
@@ -194,8 +197,6 @@ export function initLabCanvas(pieces = []) {
             video.addEventListener('loadeddata', () => el.classList.add('is-loaded'), {
               once: true,
             });
-            const play = video.play();
-            if (play && typeof play.catch === 'function') play.catch(() => {});
             inner.append(video);
             el.append(inner);
             if (video.readyState >= 2) el.classList.add('is-loaded');
@@ -226,6 +227,8 @@ export function initLabCanvas(pieces = []) {
         });
       });
     });
+
+    watchInViewVideos(field);
   }
 
   function layout() {
