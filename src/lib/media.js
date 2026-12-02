@@ -13,16 +13,39 @@ export function isVideo(src = '') {
 
 const SELECTOR = 'video[data-autoplay], video[autoplay]';
 const watched = new WeakSet();
+// video -> is it on screen. A Map rather than a WeakMap so the visibility
+// handler below can walk it.
+const tracked = new Map();
 let observer = null;
+let hiddenBound = false;
 
 function play(video) {
   const attempt = video.play();
   if (attempt && typeof attempt.catch === 'function') attempt.catch(() => {});
 }
 
+function bindVisibility() {
+  if (hiddenBound) return;
+  hiddenBound = true;
+
+  // A background tab shows no frames; leaving the loops decoding for nobody is
+  // pure battery. They resume where they left off when the tab comes back.
+  document.addEventListener('visibilitychange', () => {
+    for (const [video, visible] of tracked) {
+      if (!video.isConnected) {
+        tracked.delete(video);
+        continue;
+      }
+      if (document.hidden) video.pause();
+      else if (visible) play(video);
+    }
+  });
+}
+
 function watch(video) {
   if (!video || watched.has(video)) return;
   watched.add(video);
+  bindVisibility();
 
   // Playback is taken over here, so a video below the fold never starts
   // decoding at load: it plays while it is on screen and pauses when it leaves.
@@ -41,6 +64,8 @@ function watch(video) {
     observer = new IntersectionObserver(
       (entries) => {
         entries.forEach((entry) => {
+          tracked.set(entry.target, entry.isIntersecting);
+          if (document.hidden) return;
           if (entry.isIntersecting) play(entry.target);
           else entry.target.pause();
         });
@@ -50,6 +75,7 @@ function watch(video) {
     );
   }
 
+  tracked.set(video, false);
   observer.observe(video);
 }
 

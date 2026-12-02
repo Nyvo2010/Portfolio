@@ -93,6 +93,8 @@ export function initLabCanvas(pieces = []) {
   let vw = 0;
   let vh = 0;
   let signature = '';
+  let lastStructure = '';
+  let warpWritten = { x: '', y: '', stretch: '' };
   let instances = [];
   let revealed = false;
   let motion = 0;
@@ -161,6 +163,10 @@ export function initLabCanvas(pieces = []) {
       const width = Math.round(widthFor(item, cell));
       offsetsX.forEach((offsetX) => {
         offsetsY.forEach((offsetY) => {
+          // The copies are whole periods away from the original, so the index
+          // is what survives a cell change; the pixel offset does not.
+          const kx = Math.round(offsetX / periodX);
+          const ky = Math.round(offsetY / periodY);
           const el = document.createElement('figure');
           el.className = 'lab-item';
           el.dataset.slug = item.slug;
@@ -220,9 +226,13 @@ export function initLabCanvas(pieces = []) {
           field.append(el);
           instances.push({
             el,
+            index,
+            kx,
+            ky,
             x: baseX(index) + offsetX,
             y: baseY(index) + offsetY,
             blur: -1,
+            transform: '',
           });
         });
       });
@@ -244,14 +254,43 @@ export function initLabCanvas(pieces = []) {
 
     const offsetsX = copyOffsets(vw, maxW, periodX);
     const offsetsY = copyOffsets(vh, maxH, periodY);
-    const next = `${cell}|${offsetsX.join(',')}|${offsetsY.join(',')}`;
+    // How many copies each axis needs is the field's structure; the cell size
+    // and the pixel offsets are how large it is. Keeping the two apart is what
+    // lets a resize reuse the plates instead of rebuilding the wall of media.
+    const structure = `${offsetsX.length}|${offsetsY.length}`;
+    const next = `${cell}|${structure}`;
 
-    if (next !== signature) {
+    if (next === signature) {
+      apply();
+      return;
+    }
+
+    if (structure === lastStructure && instances.length) {
       signature = next;
+      resize();
+    } else {
+      signature = next;
+      lastStructure = structure;
       rebuild(offsetsX, offsetsY);
     }
 
     apply();
+  }
+
+  /**
+   * Same slots, new cell size: only the width and the world position change.
+   * Rebuilding instead re-created every <img> and <video>, so a resize or a
+   * rotate threw away and re-decoded the entire field for a one-pixel-per-cell
+   * difference.
+   */
+  function resize() {
+    for (const instance of instances) {
+      instance.el.style.width = `${Math.round(widthFor(pieces[instance.index], cell))}px`;
+      instance.x = baseX(instance.index) + instance.kx * periodX;
+      instance.y = baseY(instance.index) + instance.ky * periodY;
+      // the position moved even if the rounded string happens to match
+      instance.transform = '';
+    }
   }
 
   function apply() {
@@ -262,9 +301,17 @@ export function initLabCanvas(pieces = []) {
       const instance = instances[i];
       const x = halfW + wrap(instance.x - cam.x, periodX);
       const y = halfH + wrap(instance.y - cam.y, periodY);
-      instance.el.style.transform = `translate3d(${Math.round(x * 100) / 100}px, ${
-        Math.round(y * 100) / 100
+
+      // Half-pixel steps: below that nothing moves on screen, and writing the
+      // same string again still invalidates style for the whole plate. The
+      // inertia tail used to write 23 transforms per frame for nothing.
+      const transform = `translate3d(${Math.round(x * 2) / 2}px, ${
+        Math.round(y * 2) / 2
       }px, 0) translate(-50%, -50%)`;
+      if (transform !== instance.transform) {
+        instance.transform = transform;
+        instance.el.style.transform = transform;
+      }
 
       // depth of field: the centre of the canvas stays sharp and the pieces
       // towards the edges soften. Only the class write happens per threshold,
@@ -280,9 +327,14 @@ export function initLabCanvas(pieces = []) {
   }
 
   function setMotion(value) {
-    if (Math.abs(value - motion) < 0.04) return;
-    motion = value;
-    root.style.setProperty('--motion', value.toFixed(2));
+    // `--motion` is the opacity of a full-viewport backdrop-filter layer, so
+    // every distinct value is a new composite of that layer. A twentieth of the
+    // range is invisible and keeps a slow drag from re-compositing it 60 times
+    // a second for changes nobody can see.
+    const next = Math.round(value * 20) / 20;
+    if (next === motion) return;
+    motion = next;
+    root.style.setProperty('--motion', next.toFixed(2));
   }
 
   // A tiny elastic give: the plates lean into the direction of travel and
@@ -301,15 +353,34 @@ export function initLabCanvas(pieces = []) {
     warpY += (targetY - warpY) * ease;
 
     const stretch = Math.min(0.014, Math.hypot(warpX, warpY) * 0.005);
-    root.style.setProperty('--drag-x', `${warpX.toFixed(2)}deg`);
-    root.style.setProperty('--drag-y', `${warpY.toFixed(2)}deg`);
-    root.style.setProperty('--drag-stretch', stretch.toFixed(3));
+
+    // These are inherited custom properties that every plate's transform reads,
+    // so each write invalidates style for the whole field. A twentieth of a
+    // degree is far below anything visible, and skipping an unchanged value
+    // keeps a slow drag from invalidating the tree every frame.
+    const nextX = `${(Math.round(warpX * 20) / 20).toFixed(2)}deg`;
+    const nextY = `${(Math.round(warpY * 20) / 20).toFixed(2)}deg`;
+    const nextStretch = (Math.round(stretch * 1000) / 1000).toFixed(3);
+
+    if (nextX !== warpWritten.x) {
+      warpWritten.x = nextX;
+      root.style.setProperty('--drag-x', nextX);
+    }
+    if (nextY !== warpWritten.y) {
+      warpWritten.y = nextY;
+      root.style.setProperty('--drag-y', nextY);
+    }
+    if (nextStretch !== warpWritten.stretch) {
+      warpWritten.stretch = nextStretch;
+      root.style.setProperty('--drag-stretch', nextStretch);
+    }
   }
 
   function resetWarp() {
     if (!warpX && !warpY) return;
     warpX = 0;
     warpY = 0;
+    warpWritten = { x: '0.00deg', y: '0.00deg', stretch: '0.000' };
     root.style.setProperty('--drag-x', '0deg');
     root.style.setProperty('--drag-y', '0deg');
     root.style.setProperty('--drag-stretch', '0');
