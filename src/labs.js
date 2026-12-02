@@ -8,6 +8,7 @@ import { initMenu } from './components/menu.js';
 import { initLabCanvas } from './components/lab-canvas.js';
 import { initLabLoader } from './components/lab-loader.js';
 import { initPageTransition } from './components/page-transition.js';
+import { drawGuidesWithCurtain } from './lib/guides.js';
 import { getLabPieces } from './lib/lab-pieces.js';
 import { initScale } from './lib/scale.js';
 import { initLayout } from './lib/layout.js';
@@ -71,6 +72,9 @@ async function boot() {
     }
     if (canvas && canvas.reveal) canvas.reveal();
     safe('header', introHeader);
+    // this runs with the curtain still up and the lift next, so the grid is
+    // already drawing as the canvas is uncovered
+    safe('guides', drawGuidesWithCurtain);
   };
 
   safe('loader', () => {

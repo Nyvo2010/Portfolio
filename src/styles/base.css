@@ -62,6 +62,13 @@ button {
   --pad: calc(60 * var(--s));
   --gap: calc(20 * var(--s));
 
+  /* The guides layer's pitch: one drawn column plus one gutter. Every layout
+     grid on the site is twelve columns; a phone draws four, because twelve
+     hairlines across a 390px screen read as a texture rather than structure
+     (see responsive.css). The divisor is written out rather than divided at the
+     point of use, so no browser has to divide by a custom property. */
+  --guide-step: calc((100% + var(--gap)) / 12);
+
   --body: calc(30 * var(--s));
   --body-lh: calc(36.3068 * var(--s));
   --row-lh: calc(40 * var(--s));
@@ -89,9 +96,15 @@ html {
   scroll-behavior: smooth;
 }
 
-html,
-body {
+/* The page colour belongs to the canvas, not the body: the column guides are a
+   fixed layer at z-index -1, and a body that paints its own background would
+   cover them. See src/styles/guides.css. */
+html {
   background: var(--bg);
+}
+
+body {
+  background: transparent;
 }
 
 body {

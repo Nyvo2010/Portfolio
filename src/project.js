@@ -18,6 +18,7 @@ import { initLayout, onLayout } from './lib/layout.js';
 import { lineReveals, softReveals, introHeader } from './lib/reveal.js';
 import { splitGroup, unsplit } from './lib/split.js';
 import { initGrainText, renderGrainText } from './lib/grain-text.js';
+import { drawGuidesWithCurtain } from './lib/guides.js';
 import { env, nextFrame, wait } from './lib/env.js';
 
 gsap.registerPlugin(ScrollTrigger);
@@ -111,7 +112,11 @@ async function boot() {
     console.error('[project] grain', error);
   }
 
-  await initLoader(introHeader);
+  await initLoader(() => {
+    introHeader();
+    // the grid starts drawing as the curtain uncovers the bottom of the page
+    safe('guides', drawGuidesWithCurtain);
+  });
 
   safe('header', initHeader);
 

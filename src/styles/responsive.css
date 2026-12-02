@@ -2,6 +2,8 @@
   :root {
     /* mobile reads the same design, fitted to 900 design px */
     --s: calc((var(--vw, 100vw)) / 900);
+    /* four hairlines across a phone read as architecture; twelve read as noise */
+    --guide-step: calc((100% + var(--gap)) / 4);
   }
 
   body {
@@ -144,12 +146,19 @@
     text-indent: 0;
   }
 
-  /* the copy sets its own 8em indent in about.css, which no inherited value
-     can override; at phone type that was nearly the whole column, so the
-     first line started on an empty line of its own. One word of indent reads
-     as a paragraph break without pushing the copy off the column. */
+  /* The copy sets its own indent in about.css, measured in the grid's pitch. At
+     phone type four of those columns was most of the line, so the first line
+     started an empty line of its own. One drawn column reads as a paragraph
+     break and still lands on a line. */
   .about__body .lead {
-    text-indent: 1.2em;
+    text-indent: var(--guide-step);
+    /* 80 design px is a display size: on a 390px screen it left room for one
+       word per line. A paragraph steps down until the words share a line
+       again, here to a little under the display size. The last phrase carries
+       a non-breaking space (index.html) so the copy closes on two words
+       instead of stranding one; `pretty` helps where the browser supports it. */
+    font-size: calc(56 * var(--s));
+    text-wrap: pretty;
   }
 
   /* the Figma footer block is a desktop proportion; on phones it becomes a

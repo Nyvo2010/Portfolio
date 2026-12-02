@@ -23,6 +23,7 @@ import { lineReveals, softReveals, heroIntro } from './lib/reveal.js';
 import { initLayout, onLayout } from './lib/layout.js';
 import { splitGroup, unsplit } from './lib/split.js';
 import { initGrainText, renderGrainText } from './lib/grain-text.js';
+import { drawGuidesWithCurtain } from './lib/guides.js';
 import { nextFrame } from './lib/env.js';
 
 gsap.registerPlugin(ScrollTrigger);
@@ -169,7 +170,11 @@ async function boot() {
   }
 
   // the hero plays as the curtain lifts, not after it has gone
-  await initLoader(heroIntro);
+  await initLoader(() => {
+    heroIntro();
+    // the grid starts drawing as the curtain uncovers the bottom of the page
+    safe('guides', drawGuidesWithCurtain);
+  });
 
   safe('header', initHeader);
   safe('hero', initHero);

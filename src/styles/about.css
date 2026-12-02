@@ -23,7 +23,10 @@
 
 .about__body .lead {
   font-size: calc(80 * var(--s));
-  text-indent: 8em;
+  /* The opening line starts on a column, not wherever a round number of ems
+     lands: four columns in, on column 5, measured in the same pitch the guides
+     draw (one column plus one gutter). */
+  text-indent: calc(var(--guide-step) * 4);
   transition: color var(--motion-base) var(--ease-out);
 }
 
