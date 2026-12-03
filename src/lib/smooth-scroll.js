@@ -33,7 +33,7 @@ const LERP = 0.06;
  * section in two flicks. Taking less of it keeps the design's pacing, so the
  * type and the plates are read as they go past instead of glimpsed.
  */
-const SENSITIVITY = 0.65;
+const SENSITIVITY = 0.70;
 /**
  * A pure exponential never quite finishes: at this lerp the last few pixels
  * crawl for nearly a second, which reads as the page lagging behind the wheel.
