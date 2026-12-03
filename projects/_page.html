@@ -33,13 +33,19 @@
         background: #0c0c0c;
         font-family: 'Inter Variable', 'Inter', system-ui, -apple-system, sans-serif;
         font-weight: 500;
-        font-size: 14px;
+        /* the same size loader.css gives the digits, so they do not resize
+           when the bundle's stylesheet lands */
+        font-size: clamp(12px, 1.05vw, 15px);
         letter-spacing: -0.02em;
         font-variant-numeric: tabular-nums;
       }
-      /* arriving from another page: the curtain already read 100% */
-      html[data-page-arrival] .loader__pct {
+      /* The font swaps in after this paint. The digits wait for it so they are
+         never drawn in the system face first (see src/lib/fonts.js). */
+      .loader__pct {
         visibility: hidden;
+      }
+      html[data-font-ready] .loader__pct {
+        visibility: visible;
       }
     </style>
     <noscript>
@@ -57,7 +63,10 @@
     <div class="guides is-drawing" aria-hidden="true"></div>
 
     <div class="loader" data-loader aria-hidden="true">
-      <span class="loader__pct" data-loader-pct>0%</span>
+      <!-- empty on purpose: the number is written by the script below, so a
+           paint that lands before the script does shows a clean frame instead
+           of a 0% that jumps to 100% -->
+      <span class="loader__pct" data-loader-pct></span>
     </div>
     <script>
       /* The count starts from markup, so the curtain never sits at 0% while the
@@ -68,18 +77,16 @@
          parse the module, a blocked script or an early runtime error must never
          leave a fixed curtain over the whole page. */
       (function () {
-        var root = document.documentElement;
         var loader = document.querySelector('[data-loader]');
         var label = document.querySelector('[data-loader-pct]');
         var arriving = false;
 
-        /* keep in sync with src/components/page-transition.js: the destination
-           marks itself before its first paint, so the curtain the previous page
-           raised is the first thing this document shows */
+        /* keep in sync with src/components/page-transition.js: the previous
+           page finished the count on its way out, so this curtain opens on the
+           same reading instead of counting a second time */
         try {
           arriving = sessionStorage.getItem('nyvo:page-arrival') === '1';
         } catch (error) {}
-        if (arriving) root.setAttribute('data-page-arrival', '1');
 
         var value = 0;
         var done = false;
@@ -107,12 +114,16 @@
           done = true;
           if (raf) cancelAnimationFrame(raf);
           draw(100);
+          /* the bundle never ran, so nothing else will bring the number back */
+          document.documentElement.setAttribute('data-font-ready', '');
           if (!loader || !loader.parentNode) return;
-          loader.style.transition = 'opacity 140ms linear';
-          loader.style.opacity = '0';
+          /* The same lift the module uses, so a dead bundle still leaves the
+             page on the curtain's gesture instead of blinking out. */
+          loader.style.transition = 'transform 550ms cubic-bezier(0.3, 0.9, 0.24, 1)';
+          loader.style.transform = 'translateY(-100%)';
           setTimeout(function () {
             if (loader.parentNode) loader.parentNode.removeChild(loader);
-          }, 160);
+          }, 600);
         }
 
         window.__loaderFinish = function () {

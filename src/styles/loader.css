@@ -7,12 +7,9 @@
   background: var(--bg);
 }
 
-/* arriving from the homepage: the curtain already read 100%, so the lab opens
-   on a clean dark frame and simply lifts instead of repeating the number */
-[data-page-arrival] .loader__pct {
-  visibility: hidden;
-}
-
+/* The digits stay hidden until the real face is in: the critical style in each
+   page regains them with html[data-font-ready] (see src/lib/fonts.js), so the
+   count never paints in the system font and swaps mid-count. */
 .loader__pct {
   font-size: clamp(12px, 1.05vw, 15px);
   letter-spacing: -0.02em;

@@ -1,5 +1,5 @@
-import { gsap } from 'gsap';
-import { DUR, EASE, LOAD } from '../lib/motion.js';
+import { LOAD } from '../lib/motion.js';
+import { liftCurtain } from '../lib/curtain.js';
 import { consumeArrival } from './page-transition.js';
 import { prefersReducedMotion, wait, nextFrame } from '../lib/env.js';
 
@@ -56,52 +56,20 @@ export async function initLoader(onLift) {
     await nextFrame();
 
     if (arriving) {
-      // the previous page already read 100% while it handed over: only the
-      // dissolve is left, never a second count from zero
+      // the previous page already read 100% while it handed over: this page
+      // opens on the same reading, never a second count from zero
       finish();
       await nextFrame();
     } else {
       await wait(Math.max(0, MIN_VISIBLE - performance.now()));
       finish();
-      await wait((LOAD.tail + LOAD.hold) * 1000);
+      // the tail lands the count on 100%; the curtain's own hold is the beat
+      // after that, so it is not repeated here
+      await wait(LOAD.tail * 1000);
     }
 
-    await new Promise((resolve) => {
-      let done = false;
-      const end = () => {
-        if (done) return;
-        done = true;
-        resolve();
-      };
-
-      lift();
-      try {
-        gsap.to(
-          el,
-          arriving
-            ? {
-                // an arrival dissolves the frame the previous page raised;
-                // sliding it again would read as the same gesture twice
-                autoAlpha: 0,
-                scale: 1.02,
-                transformOrigin: '50% 50%',
-                duration: DUR.large,
-                ease: EASE.inOut,
-                onComplete: end,
-              }
-            : {
-                yPercent: -100,
-                duration: DUR.large,
-                ease: EASE.inOut,
-                onComplete: end,
-              },
-        );
-      } catch {
-        end();
-      }
-      // never let a stalled tween hold the page hostage
-      setTimeout(end, 1200);
-    });
+    // the same press-and-lift as every other page, arrival or direct visit
+    await liftCurtain(el, { onLift: lift });
   } finally {
     // `finally` also covers a throw from GSAP, a lost frame, or a tab that was
     // backgrounded mid-lift: the page is never left behind a fixed curtain.

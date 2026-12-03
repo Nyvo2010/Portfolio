@@ -25,9 +25,13 @@ import { splitGroup, unsplit } from './lib/split.js';
 import { initGrainText, renderGrainText } from './lib/grain-text.js';
 import { drawGuidesWithCurtain } from './lib/guides.js';
 import { initSmoothScroll } from './lib/smooth-scroll.js';
+import { revealCurtainCount } from './lib/fonts.js';
 import { nextFrame } from './lib/env.js';
 
 gsap.registerPlugin(ScrollTrigger);
+
+// The curtain's number must be in Inter, never the fallback it would swap out of
+revealCurtainCount();
 
 // iOS/Android report a resize every time the URL bar slides away. Recomputing
 // the whole type system and every grain canvas mid-scroll was the single

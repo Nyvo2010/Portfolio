@@ -16,16 +16,6 @@
     />
     <meta property="og:type" content="website" />
     <meta name="color-scheme" content="dark" />
-    <script>
-      /* Set before first paint so an arrival from another page never flashes
-         0% over the curtain that is already at 100%. Keep the key in sync with
-         src/components/page-transition.js. */
-      try {
-        if (sessionStorage.getItem('nyvo:page-arrival') === '1') {
-          document.documentElement.setAttribute('data-page-arrival', '1');
-        }
-      } catch (error) {}
-    </script>
     <style>
       html,
       body {
@@ -45,14 +35,17 @@
         display: grid;
         place-items: center;
         background: #0c0c0c;
-        font-size: 14px;
+        font-size: clamp(12px, 1.05vw, 15px);
         letter-spacing: -0.02em;
         font-variant-numeric: tabular-nums;
       }
-      /* hidden from the very first paint when this page follows the homepage
-         curtain, so the number never flashes back to 0% */
-      html[data-page-arrival] .loader__pct {
+      /* The font swaps in after this paint. The digits wait for it so they are
+         never drawn in the system face first (see src/lib/fonts.js). */
+      .loader__pct {
         visibility: hidden;
+      }
+      html[data-font-ready] .loader__pct {
+        visibility: visible;
       }
     </style>
     <link rel="icon" type="image/png" sizes="512x512" href="/favicon.png" />
@@ -63,8 +56,23 @@
     <div class="guides guides--dim is-drawing" aria-hidden="true"></div>
 
     <div class="loader" data-lab-loader aria-hidden="true">
-      <span class="loader__pct" data-lab-loader-count>0%</span>
+      <!-- empty on purpose: the number is written by the script below, so a
+           paint that lands before the script does shows a clean frame instead
+           of a 0% that jumps to 100% -->
+      <span class="loader__pct" data-lab-loader-count></span>
     </div>
+    <script>
+      /* Arriving from another page: that page already finished the count on its
+         way out, so this curtain opens on the same reading instead of flashing
+         0% and jumping to 100%. Keep the key in sync with
+         src/components/page-transition.js. */
+      try {
+        if (sessionStorage.getItem('nyvo:page-arrival') === '1') {
+          var pct = document.querySelector('[data-lab-loader-count]');
+          if (pct) pct.textContent = '100%';
+        }
+      } catch (error) {}
+    </script>
 
     <header class="header" data-header>
       <div class="header__inner">

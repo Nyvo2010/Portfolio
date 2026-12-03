@@ -41,23 +41,27 @@ export const LOAD = {
   hold: 0.14,
 };
 
+
 /**
- * The lab's cover: the panel that hides the canvas until it is built.
+ * The curtain: one panel, one exit, on every page.
  *
- * These are the same numbers in the cover (components/lab-loader.js) and the
- * grid draw (lib/guides.js), so the pacing is one edit instead of two files
- * that have to agree.
+ * The loading screen on a direct visit, the frame a page turn raises and the
+ * lab's cover are the same panel, so they share one set of numbers: the cover
+ * and the lift are both `lift` long, and the panel always presses (gather)
+ * before it leaves. These are read by lib/curtain.js and the grid draw
+ * (lib/guides.js), so the pacing is one edit instead of files that have to
+ * agree - two exits drifted apart was exactly why the same screen slid on one
+ * page and dissolved on the next.
  *
  * The lift is a snap, not a wipe: the panel presses, then rips away. A long
  * lift was what made the sequence read as a dull, slow dissolve - but firing
  * it in a blink reads as a glitch instead, so the press and the lift keep
- * some weight of their own. The canvas underneath does not animate: the
- * plates are placed while the panel still covers them.
+ * some weight of their own.
  */
-export const COVER = {
-  arrive: 0.34, // s, the beat an arrival sees before its frame dissolves
+export const CURTAIN = {
+  hold: 0.12, // s, settled at 100% before the press, so the number reads
   gather: 0.12, // s, the panel pressing up before it rips
-  lift: 0.55, // s, the panel's travel off the canvas
+  lift: 0.55, // s, the panel's travel off the page
 };
 
 /** Cubic bezier sampled the way CSS samples it. */

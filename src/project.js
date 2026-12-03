@@ -20,9 +20,13 @@ import { splitGroup, unsplit } from './lib/split.js';
 import { initGrainText, renderGrainText } from './lib/grain-text.js';
 import { drawGuidesWithCurtain } from './lib/guides.js';
 import { initSmoothScroll } from './lib/smooth-scroll.js';
+import { revealCurtainCount } from './lib/fonts.js';
 import { env, nextFrame, wait } from './lib/env.js';
 
 gsap.registerPlugin(ScrollTrigger);
+
+// The curtain's number must be in Inter, never the fallback it would swap out of
+revealCurtainCount();
 
 // Same reasoning as the homepage: a phone's URL bar sliding away is not a
 // relayout, and treating it as one was the biggest source of mobile jank.

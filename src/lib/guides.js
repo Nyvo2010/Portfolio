@@ -1,4 +1,4 @@
-import { DUR } from './motion.js';
+import { CURTAIN } from './motion.js';
 import { prefersReducedMotion } from './env.js';
 
 /** How long before the curtain has finished leaving that the draw starts. */
@@ -34,10 +34,10 @@ function drawGuides() {
  * The version the pages call from the curtain's lift: the draw is held back
  * until the last stretch of the lift, so the grid is already being drawn as the
  * bottom of the page is uncovered instead of waiting for the curtain to leave.
- * The duration is the curtain's own, so the lab's heavier cover still starts
- * the draw in its last stretch.
+ * The duration is the curtain's own, so every page - the lab's cover included -
+ * starts the draw in the same last stretch of the lift.
  */
-export function drawGuidesWithCurtain(duration = DUR.large) {
+export function drawGuidesWithCurtain(duration = CURTAIN.gather + CURTAIN.lift) {
   const delay = Math.max(0, duration * 1000 - LEAD);
   window.setTimeout(drawGuides, delay);
 }

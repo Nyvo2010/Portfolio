@@ -14,7 +14,7 @@ import { initScale } from './lib/scale.js';
 import { initLayout } from './lib/layout.js';
 import { initGrainText, renderGrainText } from './lib/grain-text.js';
 import { introHeader } from './lib/reveal.js';
-import { COVER } from './lib/motion.js';
+import { revealCurtainCount } from './lib/fonts.js';
 import { wait } from './lib/env.js';
 
 function safe(label, fn) {
@@ -29,6 +29,9 @@ function safe(label, fn) {
 // Tells the inline failsafe in labs/index.html that this module owns the
 // curtain: a slow folder probe must not look like a dead module.
 document.documentElement.setAttribute('data-lab-booting', '1');
+
+// The curtain's number must be in Inter, never the fallback it would swap out of
+revealCurtainCount();
 
 const applyScale = initScale();
 initLayout(() => {
@@ -59,8 +62,7 @@ async function boot() {
   // Runs with the curtain still up and the count already settled. The wordmark
   // is measured against the real face and painted before anyone sees it, so
   // plain text never switches to grain in front of the visitor. The field is
-  // simply placed underneath, with no arrival of its own, and the header rides
-  // the same intro as the homepage.
+  // simply placed underneath, with no arrival of its own.
   const reveal = async () => {
     // The plates are built and placed before the curtain lifts. Nothing is
     // played on them after that: the field is simply already there.
@@ -68,8 +70,8 @@ async function boot() {
     // The cover has a budget (see BUDGET in components/lab-loader.js), so this
     // can land after it has already lifted. The canvas wordmark and the plates
     // still want painting; the chrome intro does not, because running it late
-    // flashes the header and redraws the grid in front of the visitor.
-    const covered = Boolean(document.querySelector('[data-lab-loader]'));
+    // flashes the header and redraws the grid in front of the visitor. The lift
+    // only plays one for a curtain that is still up, which is that guard.
     if (document.fonts && document.fonts.ready) {
       await Promise.race([document.fonts.ready, wait(1200)]);
     }
@@ -78,16 +80,18 @@ async function boot() {
     } catch (error) {
       console.error('[lab] grain', error);
     }
-    if (!covered) return;
+  };
+
+  // The chrome rides the lift itself, exactly as it does on the homepage and
+  // on a project page: the header arrives as the curtain starts moving and the
+  // grid draws while the canvas underneath is uncovered.
+  const onLift = () => {
     safe('header', introHeader);
-    // this runs with the curtain still up and the lift next, so the grid is
-    // already drawing as the canvas is uncovered; the lab's cover is heavier
-    // than a page turn, so the draw is timed to its own length
-    safe('guides', () => drawGuidesWithCurtain(COVER.gather + COVER.lift));
+    safe('guides', drawGuidesWithCurtain);
   };
 
   safe('loader', () => {
-    initLabLoader(reveal, built).catch((error) => {
+    initLabLoader(reveal, built, onLift).catch((error) => {
       console.error('[lab] loader', error);
       const el = document.querySelector('[data-lab-loader]');
       if (el) el.remove();

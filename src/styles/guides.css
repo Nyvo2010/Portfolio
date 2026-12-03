@@ -60,9 +60,9 @@
 
 .guides.is-drawn {
   transform: scaleY(1);
-  /* the same travel as the curtain coming off the page (loader.js lifts with
-     DUR.large on EASE.inOut, mirrored by these two tokens), so the grid is
-     drawn at the speed the loading screen leaves */
+  /* the same length as the curtain coming off the page (CURTAIN.lift in
+     lib/motion.js, mirrored by these two tokens), so the grid is drawn over
+     the stretch the loading screen leaves */
   transition: transform var(--motion-large) var(--ease-in-out);
 }
 

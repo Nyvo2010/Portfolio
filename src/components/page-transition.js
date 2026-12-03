@@ -1,16 +1,16 @@
 import { gsap } from 'gsap';
-import { DUR, EASE } from '../lib/motion.js';
+import { CURTAIN, EASE } from '../lib/motion.js';
 import { prefersReducedMotion } from '../lib/env.js';
 
 /**
  * One page turn for the whole site.
  *
  * The panel is the loading screen: a flat dark frame with the count in the
- * middle. It rises while counting in and holds at 100%, and the next document
- * opens on the same frame before dissolving it away. Every internal navigation
- * (home ⇄ lab, hash links included) runs through here, so both directions share
- * one continuous gesture instead of one having a curtain and the other a hard
- * cut.
+ * middle. It rises while counting in and holds at 100%; the next document opens
+ * on the same frame, showing the same reading, and lifts it away with the shared
+ * press-and-lift (lib/curtain.js). Every internal navigation runs through here,
+ * so both halves of the turn share one gesture and the curtain never changes
+ * character at the handover.
  *
  * The key below is repeated by the inline scripts in index.html and
  * labs/index.html: the destination learns before its first paint that the
@@ -64,7 +64,7 @@ export function initPageTransition() {
     window.clearTimeout(failsafe);
     failsafe = 0;
     gsap.killTweensOf(panel);
-    gsap.set(panel, { yPercent: 100 });
+    gsap.set(panel, { yPercent: 100, scaleY: 1 });
   });
 
   document.addEventListener('click', (event) => {
@@ -111,14 +111,17 @@ export function initPageTransition() {
 
     if (label) label.textContent = '0%';
 
+    // The cover travels on the curtain's own length, so the panel rising here
+    // and the same panel lifting on the next page are one movement cut in two,
+    // not two gestures that happen to meet.
     gsap
       .timeline({ onComplete: go })
-      .to(curtain, { yPercent: 0, duration: DUR.large, ease: EASE.inOut }, 0)
+      .to(curtain, { yPercent: 0, duration: CURTAIN.lift, ease: EASE.inOut }, 0)
       .to(
         count,
         {
           value: 100,
-          duration: DUR.large,
+          duration: CURTAIN.lift,
           ease: EASE.inOut,
           onUpdate: () => {
             if (label) label.textContent = `${Math.round(count.value)}%`;
@@ -126,9 +129,9 @@ export function initPageTransition() {
         },
         0,
       )
-      .to({}, { duration: HOLD }, DUR.large);
+      .to({}, { duration: HOLD }, CURTAIN.lift);
 
     // a stalled tween must never strand the visitor on the old page
-    failsafe = window.setTimeout(go, DUR.large * 1000 + 900);
+    failsafe = window.setTimeout(go, (CURTAIN.lift + HOLD) * 1000 + 900);
   });
 }
