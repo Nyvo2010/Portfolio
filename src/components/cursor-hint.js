@@ -1,6 +1,7 @@
 import { gsap } from 'gsap';
 import { DUR, EASE } from '../lib/motion.js';
 import { isFinePointer } from '../lib/env.js';
+import { onLayout } from '../lib/layout.js';
 
 /**
  * A small label that trails the cursor and inverts whatever is behind it, for
@@ -74,10 +75,27 @@ export function initCursorHint() {
    * others. The lift is the entrance that takes longer anyway, and it is the
    * part the label cares about.
    */
+  //
+  // Asked once per node per scroll, not once per pointermove: reading that
+  // offset back is a style recalc, and the label would pay one for every step
+  // the cursor took over a row. Only the scroll moves a reveal, and a scroll
+  // clears this and hides the label with it.
+  let epoch = 0;
+  const verdict = new WeakMap();
+
   const settled = (target, reveal) => {
     for (let node = target; node instanceof Element; node = node.parentElement) {
       if (!node.matches(reveal)) continue;
-      if (Math.abs(Number(gsap.getProperty(node, 'y')) || 0) > 0.5) return false;
+
+      const hit = verdict.get(node);
+      let ok;
+      if (hit && hit.epoch === epoch) {
+        ok = hit.ok;
+      } else {
+        ok = Math.abs(Number(gsap.getProperty(node, 'y')) || 0) <= 0.5;
+        verdict.set(node, { epoch, ok });
+      }
+      if (!ok) return false;
     }
     return true;
   };
@@ -109,6 +127,20 @@ export function initCursorHint() {
 
   // any of these means the pointer is no longer doing the thing it hints at
   document.addEventListener('pointerdown', hide, { passive: true });
-  window.addEventListener('scroll', hide, { passive: true });
+  window.addEventListener(
+    'scroll',
+    () => {
+      // the page moved under the cursor: every verdict is out of date
+      epoch += 1;
+      hide();
+    },
+    { passive: true },
+  );
   window.addEventListener('blur', hide);
+
+  // a relayout re-splits the type and rebuilds the reveals: their offsets
+  // are new, so the verdicts measured against the old ones have to go
+  onLayout(() => {
+    epoch += 1;
+  });
 }

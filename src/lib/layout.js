@@ -1,3 +1,5 @@
+import { onMediaChange } from './env.js';
+
 /**
  * One resize path for the whole site.
  *
@@ -69,6 +71,11 @@ export function initLayout(relayout) {
     timer = 0;
     run(true);
   };
+
+  // A visitor who turns reduced motion on or off without a resize was left with
+  // the reveals of the old preference for the rest of the visit: the pass that
+  // rebuilds them keys off that setting, so it has to run when it changes.
+  onMediaChange('(prefers-reduced-motion: reduce)', now);
 
   const schedule = () => {
     clearTimeout(timer);

@@ -30,6 +30,10 @@ const wrap = (value, period) => {
   return wrapped > half ? wrapped - period : wrapped;
 };
 
+/** A plate's place on the canvas, on half-pixel steps. */
+const place = (x, y) =>
+  `translate3d(${Math.round(x * 2) / 2}px, ${Math.round(y * 2) / 2}px, 0) translate(-50%, -50%)`;
+
 function cellSize(vw, vh) {
   return Math.round(Math.max(240, Math.min(560, Math.min(vw, vh * 1.25) * 0.36)));
 }
@@ -94,11 +98,15 @@ export function initLabCanvas(pieces = []) {
   let vh = 0;
   let signature = '';
   let lastStructure = '';
-  let warpWritten = { x: '', y: '', stretch: '' };
   let instances = [];
   let motion = 0;
+  let movingClass = false;
   let warpX = 0;
   let warpY = 0;
+  let warpStretch = 0;
+  // The motion-blur layer is written directly by setMotion: an inherited custom
+  // property on the canvas recalculated style for every plate below it.
+  const motionLayer = root.querySelector('.lab__motion');
 
   const cam = { x: 0, y: 0 };
   const lastCam = { x: 0, y: 0 };
@@ -171,9 +179,6 @@ export function initLabCanvas(pieces = []) {
           el.dataset.slug = item.slug;
           el.style.width = `${width}px`;
           el.style.aspectRatio = `${item.w} / ${item.h}`;
-          // every plate answers the drag at a slightly different rate, so a
-          // fast pan ripples through the lattice instead of shifting as a slab
-          el.style.setProperty('--warp', (0.9 + (index % 4) * 0.07).toFixed(2));
           el.tabIndex = offsetX === 0 && offsetY === 0 ? 0 : -1;
           el.setAttribute('role', 'button');
           el.setAttribute('aria-label', `${item.alt} — centre this piece`);
@@ -228,6 +233,9 @@ export function initLabCanvas(pieces = []) {
             index,
             kx,
             ky,
+            // every plate answers the drag at a slightly different rate, so a
+            // fast pan ripples through the lattice instead of shifting as a slab
+            warp: 0.9 + (index % 4) * 0.07,
             x: baseX(index) + offsetX,
             y: baseY(index) + offsetY,
             blur: -1,
@@ -292,31 +300,56 @@ export function initLabCanvas(pieces = []) {
     }
   }
 
-  function apply() {
+  /**
+   * Places every plate from the camera.
+   *
+   * One transform per plate per frame, and only when it changed: half-pixel
+   * steps are below what moves on screen, and writing the same string again
+   * still invalidates style for the plate. The plates' lean is folded into that
+   * same write - it used to ride on custom properties inherited from the
+   * canvas, so every frame of a drag recalculated style for the whole field
+   * (every plate, their media, the wordmark) just to move two angles.
+   */
+  function apply(withBlur = true) {
     const halfW = vw / 2;
     const halfH = vh / 2;
+    const lean = warpX !== 0 || warpY !== 0 || warpStretch !== 0;
+    const grow = Math.round((1 + warpStretch) * 1000) / 1000;
 
     for (let i = 0; i < instances.length; i += 1) {
       const instance = instances[i];
       const x = halfW + wrap(instance.x - cam.x, periodX);
       const y = halfH + wrap(instance.y - cam.y, periodY);
 
-      // Half-pixel steps: below that nothing moves on screen, and writing the
-      // same string again still invalidates style for the whole plate. The
-      // inertia tail used to write 23 transforms per frame for nothing.
-      const transform = `translate3d(${Math.round(x * 2) / 2}px, ${
-        Math.round(y * 2) / 2
-      }px, 0) translate(-50%, -50%)`;
+      let transform = place(x, y);
+      if (lean) {
+        // A twentieth of a degree is far below visible, so it is rounded away
+        // and a plate that is not really moving keeps its last string.
+        const k = instance.warp;
+        const angleX = Math.round(warpX * k * 20) / 20;
+        const angleY = Math.round(warpY * k * 20) / 20;
+        transform += ` skewX(${angleX.toFixed(2)}deg) skewY(${angleY.toFixed(
+          2,
+        )}deg) scale(${grow.toFixed(3)})`;
+      }
+
       if (transform !== instance.transform) {
         instance.transform = transform;
         instance.el.style.transform = transform;
       }
 
+      // The depth of field is dropped while the canvas travels (see lab.css),
+      // so there is nothing to write for it on those frames.
+      if (!withBlur) continue;
+
       // depth of field: the centre of the canvas stays sharp and the pieces
-      // towards the edges soften. Only the class write happens per threshold,
-      // not a new blur radius every frame.
-      const distance = Math.hypot((x - halfW) / halfW, (y - halfH) / halfH);
-      const level = distance > 1.25 ? 2 : distance > 0.8 ? 1 : 0;
+      // towards the edges soften. Compared squared: a threshold never needed
+      // the root the old Math.hypot took for every plate, every frame. Only the
+      // class write happens per threshold, not a new blur radius every frame.
+      const dx = (x - halfW) / halfW;
+      const dy = (y - halfH) / halfH;
+      const distance = dx * dx + dy * dy;
+      const level = distance > 1.5625 ? 2 : distance > 0.64 ? 1 : 0;
       if (level !== instance.blur) {
         instance.blur = level;
         instance.el.classList.toggle('is-far', level === 1);
@@ -325,15 +358,26 @@ export function initLabCanvas(pieces = []) {
     }
   }
 
+  /**
+   * `is-moving` arms the compositor hint and drops the depth of field, so it is
+   * toggled once per state change instead of written on every frame.
+   */
+  function setMovingClass(on) {
+    if (on === movingClass) return;
+    movingClass = on;
+    root.classList.toggle('is-moving', on);
+  }
+
   function setMotion(value) {
-    // `--motion` is the opacity of a full-viewport backdrop-filter layer, so
-    // every distinct value is a new composite of that layer. A twentieth of the
-    // range is invisible and keeps a slow drag from re-compositing it 60 times
-    // a second for changes nobody can see.
+    // The layer is a full-viewport backdrop-filter, so every distinct value is
+    // a new composite of it. A twentieth of the range is invisible and keeps a
+    // slow drag from re-compositing it 60 times a second for changes nobody can
+    // see. The value goes on the layer itself (0.75 is its full strength in
+    // lab.css), never on the canvas, so it cannot invalidate the plates.
     const next = Math.round(value * 20) / 20;
-    if (next === motion) return;
+    if (!motionLayer || next === motion) return;
     motion = next;
-    root.style.setProperty('--motion', next.toFixed(2));
+    motionLayer.style.opacity = (next * 0.75).toFixed(2);
   }
 
   // A tiny elastic give: the plates lean into the direction of travel and
@@ -350,39 +394,32 @@ export function initLabCanvas(pieces = []) {
 
     warpX += (targetX - warpX) * ease;
     warpY += (targetY - warpY) * ease;
+    warpStretch = Math.min(0.014, Math.sqrt(warpX * warpX + warpY * warpY) * 0.005);
+  }
 
-    const stretch = Math.min(0.014, Math.hypot(warpX, warpY) * 0.005);
+  /**
+   * Back to square once the camera has stopped, on the curve the plates' CSS
+   * transition used to draw (about --motion-slow). It lives in the frame loop
+   * because a transition on a property that is written every frame never
+   * settles: each write restarts it from wherever the last frame left it.
+   */
+  function settleWarp(dt) {
+    const ease = 1 - Math.exp(-9 * dt);
+    warpX -= warpX * ease;
+    warpY -= warpY * ease;
+    warpStretch -= warpStretch * ease;
 
-    // These are inherited custom properties that every plate's transform reads,
-    // so each write invalidates style for the whole field. A twentieth of a
-    // degree is far below anything visible, and skipping an unchanged value
-    // keeps a slow drag from invalidating the tree every frame.
-    const nextX = `${(Math.round(warpX * 20) / 20).toFixed(2)}deg`;
-    const nextY = `${(Math.round(warpY * 20) / 20).toFixed(2)}deg`;
-    const nextStretch = (Math.round(stretch * 1000) / 1000).toFixed(3);
-
-    if (nextX !== warpWritten.x) {
-      warpWritten.x = nextX;
-      root.style.setProperty('--drag-x', nextX);
-    }
-    if (nextY !== warpWritten.y) {
-      warpWritten.y = nextY;
-      root.style.setProperty('--drag-y', nextY);
-    }
-    if (nextStretch !== warpWritten.stretch) {
-      warpWritten.stretch = nextStretch;
-      root.style.setProperty('--drag-stretch', nextStretch);
+    if (Math.abs(warpX) < 0.01 && Math.abs(warpY) < 0.01 && warpStretch < 0.0005) {
+      warpX = 0;
+      warpY = 0;
+      warpStretch = 0;
     }
   }
 
   function resetWarp() {
-    if (!warpX && !warpY) return;
     warpX = 0;
     warpY = 0;
-    warpWritten = { x: '0.00deg', y: '0.00deg', stretch: '0.000' };
-    root.style.setProperty('--drag-x', '0deg');
-    root.style.setProperty('--drag-y', '0deg');
-    root.style.setProperty('--drag-stretch', '0');
+    warpStretch = 0;
   }
 
   function start() {
@@ -399,22 +436,20 @@ export function initLabCanvas(pieces = []) {
     lastTime = now;
     const fromX = lastCam.x;
     const fromY = lastCam.y;
-    let active = false;
+    let moving = Boolean(dragging);
 
-    if (dragging) {
-      active = true;
-    } else if (inertia) {
+    if (!dragging && inertia) {
       cam.x += vx * dt;
       cam.y += vy * dt;
       const decay = Math.exp(-THROW_DECAY * dt);
       vx *= decay;
       vy *= decay;
-      if (Math.hypot(vx, vy) < STOP_SPEED) {
+      if (vx * vx + vy * vy < STOP_SPEED * STOP_SPEED) {
         inertia = false;
         vx = 0;
         vy = 0;
       } else {
-        active = true;
+        moving = true;
       }
     }
 
@@ -431,14 +466,43 @@ export function initLabCanvas(pieces = []) {
         cam.y = targetY;
         follow = false;
       } else {
-        active = true;
+        moving = true;
       }
     }
 
-    apply();
+    // The lean outlives the camera by a couple of hundred milliseconds, so it
+    // is eased back here, in the same loop, rather than left to a transition.
+    const settling =
+      !reduced && !moving && (warpX !== 0 || warpY !== 0 || warpStretch !== 0);
 
-    if (active || dragging) {
-      root.classList.add('is-moving');
+    // A pointer held down on a canvas that is not moving is not a moving
+    // canvas. Without this the loop kept writing every plate's transform at
+    // 60fps for a picture that never changed, for as long as the button
+    // stayed down; the next pointermove starts it again. The lean and the blur
+    // are a few thousandths old by now, so they are snapped away here rather
+    // than left to decay towards a zero they would never quite reach.
+    const still =
+      cam.x === fromX &&
+      cam.y === fromY &&
+      !settling &&
+      motion === 0 &&
+      Math.abs(warpX) < 0.01 &&
+      Math.abs(warpY) < 0.01 &&
+      warpStretch < 0.0005;
+
+    if (still) {
+      resetWarp();
+      setMovingClass(false);
+      setMotion(0);
+      lastCam.x = cam.x;
+      lastCam.y = cam.y;
+      return;
+    }
+
+    apply(!moving && !settling);
+
+    if (moving) {
+      setMovingClass(true);
 
       if (!reduced) {
         // A drag's pointer velocity is fresh only while events keep arriving;
@@ -453,20 +517,18 @@ export function initLabCanvas(pieces = []) {
         setWarp(velocityX, velocityY, dt);
       }
     } else {
-      root.classList.remove('is-moving');
-      if (!reduced) resetWarp();
+      setMovingClass(false);
+      if (settling) settleWarp(dt);
     }
 
     // Motion blur is a single backdrop layer whose strength follows the speed
     // of the camera, so it costs one composited layer instead of re-blurring
     // every plate each frame. Reduced motion keeps direct manipulation but
     // drops the decorative blur and lean.
-    const speed = Math.hypot(cam.x - fromX, cam.y - fromY) / dt;
+    const speed = Math.sqrt((cam.x - fromX) * (cam.x - fromX) + (cam.y - fromY) * (cam.y - fromY)) / dt;
     lastCam.x = cam.x;
     lastCam.y = cam.y;
-    if (reduced) {
-      setMotion(0);
-    } else if (!active && !dragging) {
+    if (reduced || !moving) {
       setMotion(0);
     } else {
       // Hold the blur briefly between pointer samples: events can arrive less
@@ -476,7 +538,7 @@ export function initLabCanvas(pieces = []) {
       setMotion(Math.max(Math.min(1, speed / 2200), decayed));
     }
 
-    if (active || dragging) raf = requestAnimationFrame(frame);
+    if (moving || settling) raf = requestAnimationFrame(frame);
   }
 
   function focus(instance) {
@@ -486,7 +548,10 @@ export function initLabCanvas(pieces = []) {
     follow = false;
     setMotion(0);
     resetWarp();
-    root.classList.remove('is-moving');
+    setMovingClass(false);
+    // the lean is dropped here, so the plates are put back to their exact shape
+    // before the travel starts reading from them
+    apply();
 
     const toX = cam.x + wrap(instance.x - cam.x, periodX);
     const toY = cam.y + wrap(instance.y - cam.y, periodY);
@@ -570,6 +635,10 @@ export function initLabCanvas(pieces = []) {
       lastPointerTime = now;
       samples.push({ x: event.clientX, y: event.clientY, t: now });
       while (samples.length > 2 && now - samples[0].t > 180) samples.shift();
+
+      // the loop stops while the pointer is held still (see frame), so a
+      // pointer that starts moving again has to start it again
+      start();
     },
     { passive: true },
   );
@@ -687,7 +756,6 @@ export function initLabCanvas(pieces = []) {
   onLayout(layout);
 
   layout();
-  root.style.setProperty('--motion', '0');
 
   // The lab opens on the avatar. A ?item= link (the homepage plates) still
   // wins, so every teaser lands on the piece it showed.

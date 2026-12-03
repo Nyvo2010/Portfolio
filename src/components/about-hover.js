@@ -40,9 +40,13 @@ export function initAboutHover() {
   const magnetY = gsap.quickTo(media, 'y', { duration: DUR.slow, ease: EASE.out });
 
   let current = null;
+  // the section's box for the magnet, dropped whenever the page moves under it
+  let box = null;
 
   const show = (word, src) => {
     if (current === word) return;
+    // the page may have scrolled since the last word: measure on arrival
+    box = null;
     media.innerHTML = isVideo(src)
       ? `<video src="${src}" data-autoplay loop muted playsinline preload="metadata"></video>`
       : `<img src="${src}" alt="" loading="eager" decoding="async" />`;
@@ -59,6 +63,7 @@ export function initAboutHover() {
   const hide = () => {
     if (!current) return;
     current = null;
+    box = null;
     words.forEach((item) => item.classList.remove('is-active'));
     if (lead) lead.classList.remove('is-word-hover');
     gsap.to(media, { opacity: 0, scale: 0.94, duration: DUR.fast, ease: EASE.in, overwrite: 'auto' });
@@ -67,9 +72,12 @@ export function initAboutHover() {
   const magnet = (event) => {
     // the image following the cursor is movement, not a state change
     if (reduced) return;
-    const rect = section.getBoundingClientRect();
-    magnetX((event.clientX - (rect.left + rect.width / 2)) * 0.08);
-    magnetY((event.clientY - (rect.top + rect.height / 2)) * 0.08);
+    // The section's box is read on arrival, not on every step of the cursor:
+    // the frame is already fading in by the time this runs, and a rect read
+    // here laid the whole section out again for each pointermove.
+    if (!box) box = section.getBoundingClientRect();
+    magnetX((event.clientX - (box.left + box.width / 2)) * 0.08);
+    magnetY((event.clientY - (box.top + box.height / 2)) * 0.08);
   };
 
   if (coarse) {

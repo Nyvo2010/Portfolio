@@ -3,7 +3,7 @@ export const site = {
   nav: [
     { label: 'Projects', href: '#projects' },
     { label: 'About', href: '#about' },
-    { label: 'Stack', href: '#stack' },
+    { label: 'Stack', href: '#stack', header: false },
     { label: 'Lab', href: '/labs/' },
   ],
   footerNav: [

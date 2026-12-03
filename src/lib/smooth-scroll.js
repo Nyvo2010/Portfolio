@@ -1,11 +1,12 @@
-import { env, isFinePointer, prefersReducedMotion } from './env.js';
+import { env, isFinePointer, onMediaChange, prefersReducedMotion } from './env.js';
 
 /**
- * A tiny amount of wheel smoothing.
+ * A little wheel smoothing.
  *
- * One exponential ease on the wheel, and nothing else: a 120px notch takes about
- * half a second to arrive (LERP 0.08). The previous attempt installed Lenis, which owned
- * every scroll source at once and fought `html { scroll-behavior: smooth }`.
+ * One exponential ease on the wheel, and nothing else: a 120px notch is taken
+ * as 78px (SENSITIVITY) and arrives in about three quarters of a second
+ * (LERP). The previous attempt installed Lenis, which owned every scroll
+ * source at once and fought `html { scroll-behavior: smooth }`.
  * That is what made scrolling worse: trackpad momentum was eased a second time,
  * every per-frame `scrollTo` started its own browser animation, and anchors
  * double-eased. This module avoids all three:
@@ -24,12 +25,19 @@ import { env, isFinePointer, prefersReducedMotion } from './env.js';
  * a complete revert.
  */
 
-/** Per 60fps frame. Higher is tighter, 1 is native. This is the one knob. */
-const LERP = 0.08;
+/** Per 60fps frame. Higher is tighter, 1 is native. */
+const LERP = 0.06;
 /**
- * A pure exponential never quite finishes: at low lerp the last few pixels crawl
- * for half a second, which reads as the page lagging behind the wheel. A floor
- * on the step keeps the ease while making the glide arrive.
+ * How much of the wheel's distance the page actually travels. The browser
+ * moves the page by the whole notch, 100-120px, which throws it past a whole
+ * section in two flicks. Taking less of it keeps the design's pacing, so the
+ * type and the plates are read as they go past instead of glimpsed.
+ */
+const SENSITIVITY = 0.65;
+/**
+ * A pure exponential never quite finishes: at this lerp the last few pixels
+ * crawl for nearly a second, which reads as the page lagging behind the wheel.
+ * A floor on the step keeps the ease while making the glide arrive.
  */
 const MIN_STEP = 2.2;
 /** Below this many px the glide has arrived. */
@@ -47,10 +55,25 @@ let written = -1;
  *  for a native one (which would cancel the glide on its first frame). */
 let wroteAt = -Infinity;
 let limit = 0;
+/** Reduced motion was asked for while the page was open: the glide is done. */
+let off = false;
+/** When the page's height was last read, so a burst pays one read, not one each. */
+let measuredAt = -Infinity;
 
 const clamp = (value) => Math.max(0, Math.min(limit, value));
 
-function measure() {
+/**
+ * The page's height, read at most once per frame.
+ *
+ * `scrollHeight` is a forced layout, and a trackpad sends several wheel events
+ * per frame: every notch laid the whole page out again before a single frame
+ * was painted. Eight milliseconds is under a frame, so a burst pays one read,
+ * while a page that grows (a picture landing, a late font) is still picked up
+ * by the next wheel.
+ */
+function measure(now = performance.now()) {
+  if (now - measuredAt < 8) return;
+  measuredAt = now;
   limit = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
 }
 
@@ -109,11 +132,12 @@ const isLocked = () =>
 function onWheel(event) {
   // Pinch-zoom, a horizontal gesture, the lab canvas or an inner scroller that
   // already handled (and prevented) the wheel: not ours to touch.
+  if (off) return;
   if (event.ctrlKey || event.shiftKey || event.defaultPrevented) return;
   if (isLocked()) return;
 
   const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? window.innerHeight : 1;
-  const delta = event.deltaY * unit;
+  const delta = event.deltaY * unit * SENSITIVITY;
   if (!delta) return;
 
   measure();
@@ -226,6 +250,7 @@ export function initSmoothScroll() {
   // its own and the scroll lags behind the pointer.
   document.documentElement.style.scrollBehavior = 'auto';
 
+  measuredAt = -Infinity;
   measure();
   target = window.scrollY;
   current = target;
@@ -233,6 +258,18 @@ export function initSmoothScroll() {
 
   window.addEventListener('wheel', onWheel, { passive: false });
   window.addEventListener('scroll', onScroll, { passive: true });
-  window.addEventListener('resize', measure, { passive: true });
+  window.addEventListener('resize', () => measure(), { passive: true });
   document.addEventListener('click', onClick);
+
+  // Turning on reduced motion without a reload used to leave the glide running:
+  // it stops, and the page's own scroll takes over from wherever it is, in one
+  // step rather than mid-glide.
+  onMediaChange('(prefers-reduced-motion: reduce)', (event) => {
+    if (!event.matches) return;
+    off = true;
+    stop();
+    target = window.scrollY;
+    current = target;
+    document.documentElement.style.scrollBehavior = '';
+  });
 }

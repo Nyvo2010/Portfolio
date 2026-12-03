@@ -18,8 +18,9 @@ const render = (items) =>
     .join('');
 
 export function initLinks() {
+  // `header: false` keeps an item in the menu without a button in the top bar
   document.querySelectorAll('[data-nav]').forEach((node) => {
-    node.innerHTML = render(site.nav);
+    node.innerHTML = render(site.nav.filter((item) => item.header !== false));
   });
 
   document.querySelectorAll('[data-footer-nav]').forEach((node) => {

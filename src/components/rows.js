@@ -125,6 +125,11 @@ function interact(root, items, kind, box, media) {
   const measure = () => {
     const listRect = root.getBoundingClientRect();
     geometry = {
+      // the list's own box, cached with the rows: reading it again on every
+      // pointermove forced a layout for each step the cursor took
+      left: listRect.left,
+      width: listRect.width,
+      centre: listRect.top + listRect.height / 2,
       top: listRect.top,
       // Layout positions, not rects: a row measured while it is still lifting
       // from its reveal carries that translate in getBoundingClientRect, and
@@ -254,16 +259,32 @@ function interact(root, items, kind, box, media) {
     gsap.fromTo(inner, { scale: 1.1 }, { scale: 1, duration: DUR.large, ease: EASE.out });
   };
 
+  // Read from the boxes measured for this hover, never from a fresh rect: the
+  // highlight writes classes and styles just before this runs, so a rect read
+  // here laid the list out again on every pointermove.
   const magnet = (event) => {
-    const rect = root.getBoundingClientRect();
-    magnetX((event.clientX - (rect.left + rect.width / 2)) * 0.07);
-    magnetY((event.clientY - (rect.top + rect.height / 2)) * 0.07);
+    const list = boxes();
+    magnetX((event.clientX - (list.left + list.width / 2)) * 0.07);
+    magnetY((event.clientY - list.centre) * 0.07);
   };
 
   // A row that is still rising from the list's reveal is not on screen yet.
   // Lighting it then put the inverting box on empty space, ahead of the row it
   // was supposed to mark. GSAP owns the lift, so ask it for the live offset.
-  const settled = (row) => Math.abs(Number(gsap.getProperty(row, 'y')) || 0) < 0.5;
+  //
+  // Once per row, not once per pointermove: reading that offset back is a style
+  // recalc, and a hover would pay one for every step the cursor took. Only the
+  // scroll moves a row's lift, and a scroll drops this cache.
+  let epoch = 0;
+  const lift = new WeakMap();
+
+  const settled = (row) => {
+    const hit = lift.get(row);
+    if (hit && hit.epoch === epoch) return hit.ok;
+    const ok = Math.abs(Number(gsap.getProperty(row, 'y')) || 0) < 0.5;
+    lift.set(row, { epoch, ok });
+    return ok;
+  };
 
   const select = (index, event) => {
     const row = rows[index];
@@ -318,8 +339,10 @@ function interact(root, items, kind, box, media) {
     window.addEventListener(
       'scroll',
       () => {
-        // the list has moved under the cursor: its boxes are stale
+        // the list has moved under the cursor: its boxes, and every row's
+        // lift, are stale
         geometry = null;
+        epoch += 1;
         hide();
       },
       { passive: true },
@@ -363,6 +386,7 @@ function interact(root, items, kind, box, media) {
 
   onLayout(() => {
     geometry = null;
+    epoch += 1;
     if (!open || current < 0) return;
     const rect = boxRect(current);
     if (rect) gsap.set(box, { y: rect.y, scaleY: rect.height });

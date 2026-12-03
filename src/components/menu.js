@@ -10,8 +10,11 @@ export function initMenu() {
 
   const items = [...root.querySelectorAll('.menu__nav a')];
   const foot = root.querySelector('.menu__foot');
-  const reduced = prefersReducedMotion();
   let open = false;
+
+  // Asked each time the menu opens rather than once at boot: a visitor who
+  // turned reduced motion on without a reload was still given the full slide.
+  const reduced = () => prefersReducedMotion();
 
   // Locking both boxes keeps iOS from scrolling the page behind the overlay.
   const lockPage = (locked) => {
@@ -74,14 +77,14 @@ export function initMenu() {
     if (open) {
       lockPage(true);
       setPageInert(true);
-      if (reduced) timeline.progress(1).pause();
+      if (reduced()) timeline.progress(1).pause();
       else timeline.play();
       return;
     }
 
     setPageInert(false);
 
-    if (reduced) {
+    if (reduced()) {
       timeline.progress(0).pause();
       root.setAttribute('aria-hidden', 'true');
       lockPage(false);

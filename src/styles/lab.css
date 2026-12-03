@@ -198,7 +198,10 @@
   backdrop-filter: blur(5px);
   -webkit-mask-image: radial-gradient(ellipse at center, transparent 0%, transparent 32%, #000 88%);
   mask-image: radial-gradient(ellipse at center, transparent 0%, transparent 32%, #000 88%);
-  opacity: calc(var(--motion, 0) * 0.75);
+  /* strengthened per frame by the canvas, on this layer only: the same value
+     as an inherited custom property on .lab recalculated style for every
+     plate underneath, on every frame of a drag */
+  opacity: 0;
 }
 
 .lab-item {
@@ -239,22 +242,16 @@
   background: transparent;
 }
 
+/* The lean into the drag is part of the plate's own transform, written with its
+   position in one go (see components/lab-canvas.js): a skew here read from
+   inherited custom properties, so moving the canvas recalculated style for the
+   whole field to change two angles. */
 .lab-item__inner {
   position: relative;
   width: 100%;
   height: 100%;
   overflow: hidden;
   background: #141414;
-  transform: skewX(calc(var(--drag-x, 0deg) * var(--warp, 1)))
-    skewY(calc(var(--drag-y, 0deg) * var(--warp, 1)))
-    scale(calc(1 + var(--drag-stretch, 0)));
-  transition: transform var(--motion-slow) var(--ease-out);
-}
-
-/* while the canvas is being thrown around, the plates answer quickly; the
-   moment it stops they ease back to their exact, undistorted form */
-.lab.is-moving .lab-item__inner {
-  transition-duration: var(--motion-fast);
 }
 
 .lab-item img,
