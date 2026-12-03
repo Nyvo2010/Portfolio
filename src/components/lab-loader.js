@@ -1,22 +1,23 @@
 import { gsap } from 'gsap';
-import { DUR, EASE, LOAD } from '../lib/motion.js';
+import { DUR, EASE, LOAD, COVER } from '../lib/motion.js';
 import { consumeArrival } from './page-transition.js';
 import { prefersReducedMotion, wait } from '../lib/env.js';
 
 /**
  * The lab's curtain. It counts the pieces in while they load (capped, so a slow
- * connection cannot hold the page hostage), then lifts on the same curve and
- * duration as every other page turn.
+ * connection cannot hold the page hostage), then gathers for a beat and rips
+ * clear. The lift is heavier than a page turn, and the plates it uncovers
+ * arrive on their own clock (see COVER in lib/motion.js).
  */
 
 /**
- * Longest the whole cover may stay up, counted from navigation start. The
- * count, the folder probe and the plates each have their own cap, but their
- * caps add up: 4x CPU and 1.6Mbit put the curtain at nine seconds. Past this
- * budget the canvas is shown with whatever arrived - every plate keeps its
- * dark frame and fades in on its own as it lands.
+ * Longest the whole cover may stay up, counted from navigation start. Every
+ * plate on screen has to be loaded first (nothing draws them in afterwards),
+ * so this is not a schedule but the last resort: a stalled file or a dead
+ * connection must not leave the visitor on a loading screen for ever. Past
+ * this budget the canvas is shown with whatever arrived.
  */
-const BUDGET = 3600;
+const BUDGET = 15000;
 
 export async function initLabLoader(onReveal, ready = Promise.resolve()) {
   const el = document.querySelector('[data-lab-loader]');
@@ -41,18 +42,19 @@ export async function initLabLoader(onReveal, ready = Promise.resolve()) {
 
   update(arriving ? 1 : 0);
 
-  // The count is a short, eased climb rather than a number that jumps from 0
-  // to 100 when the cache is warm. An arrival skips it: the number is already
-  // at 100 and only the lift is left.
+  // The count is a throttle, not a number sliding to a stop: one run that
+  // starts slow and accelerates hard into the cap, so the digits rev up and
+  // hit 100% as the page locks instead of creeping there for a second. The
+  // two eased beats it used to have front-loaded their work and then slowed
+  // down, which is exactly what read as dull.
   const displayed = { value: 0 };
   const climb = arriving
     ? Promise.resolve()
     : new Promise((resolve) => {
         gsap.to(displayed, {
           value: LOAD.cap,
-          duration: LOAD.count,
-          // power3.out is the same cubic the inline counter uses
-          ease: 'power3.out',
+          duration: LOAD.count * 0.72,
+          ease: 'power4.in',
           onUpdate: () => update(displayed.value),
           onComplete: resolve,
         });
@@ -122,24 +124,27 @@ export async function initLabLoader(onReveal, ready = Promise.resolve()) {
     });
   });
 
-  // The media wait is capped in both directions: an arrival only needs a beat,
-  // and a direct visit must never sit at the cap waiting for a slow image, nor
-  // past the cover's budget when the count and the probe already spent it.
-  await Promise.race([
-    media,
-    wait((arriving ? LOAD.arrivalMedia : LOAD.media) * 1000),
-    budget,
-  ]);
+  // Every plate on screen must actually be there before the curtain moves,
+  // because nothing draws the field in afterwards: a plate still decoding
+  // would appear after the reveal as a dark frame that suddenly fills in. The
+  // media promise settles on load *and* on error, so one broken file cannot
+  // hold the page, and the cover's budget stays as the last resort.
+  await Promise.race([media, budget]);
 
   if (arriving) {
     update(1);
-    await wait(90);
+    // An arrival already carries the frame the previous page raised, so it
+    // dissolves instead of gathering. It still needs a beat of its own:
+    // dissolving 90ms after landing fired the intro before the visitor had
+    // arrived, which read as the animation starting too early.
+    await wait(COVER.arrive * 1000);
   } else {
     await new Promise((resolve) => {
       gsap.to(displayed, {
         value: 1,
         duration: LOAD.tail,
-        ease: 'power3.out',
+        // the last digits finish early and hold, so 100% reads as reached
+        ease: 'power4.out',
         onUpdate: () => update(displayed.value),
         onComplete: resolve,
       });
@@ -147,10 +152,9 @@ export async function initLabLoader(onReveal, ready = Promise.resolve()) {
     await wait(LOAD.hold * 1000);
   }
 
-  // The pieces arrive while the panel is still travelling, so the canvas is
-  // already alive by the time the curtain clears instead of starting after it.
-  // The reveal also paints any in-view text, so that work happens under the
-  // curtain rather than in front of the visitor.
+  // The field is already placed and loaded, so the only work left is painting
+  // the in-view text; it happens under the curtain rather than in front of the
+  // visitor.
   if (onReveal) {
     try {
       // The reveal builds and paints the canvas, and waits for the folder probe.
@@ -171,27 +175,35 @@ export async function initLabLoader(onReveal, ready = Promise.resolve()) {
     };
 
     // An arrival dissolves the frame the previous page raised: sliding it up
-    // again would read as the same gesture twice. A direct visit still gets the
-    // curtain lifting off the canvas.
-    gsap.to(
-      el,
-      arriving
-        ? {
-            autoAlpha: 0,
-            scale: 1.02,
-            transformOrigin: '50% 50%',
-            duration: DUR.large,
-            ease: EASE.inOut,
-            onComplete: end,
-          }
-        : {
-            yPercent: -100,
-            duration: DUR.large,
-            ease: EASE.inOut,
-            onComplete: end,
-          },
-    );
-    window.setTimeout(end, 1200);
+    // again would read as the same gesture twice. A direct visit gets the
+    // curtain gathering and then ripping clear of the canvas.
+    if (arriving) {
+      gsap.to(el, {
+        autoAlpha: 0,
+        scale: 1.02,
+        transformOrigin: '50% 50%',
+        duration: DUR.large,
+        ease: EASE.inOut,
+        onComplete: end,
+      });
+    } else {
+      // The cover has weight: it presses up a hair before it goes, so the
+      // lift has something to push against, then crosses the screen on a
+      // curve that leaves hard and settles. Starting at speed is the slide
+      // every site has. The press grows up from the bottom edge, so the
+      // panel never opens a strip of the page at either edge.
+      gsap
+        .timeline({ onComplete: end })
+        .to(el, {
+          scaleY: 1.02,
+          transformOrigin: '50% 100%',
+          duration: COVER.gather,
+          ease: 'power2.in',
+        })
+        .to(el, { yPercent: -100, duration: COVER.lift, ease: EASE.lift });
+    }
+    // a stalled tween must never leave the page behind the curtain
+    window.setTimeout(end, 1600);
   });
 
   el.remove();

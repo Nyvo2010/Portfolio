@@ -251,12 +251,6 @@
   transition: transform var(--motion-slow) var(--ease-out);
 }
 
-/* the intro drives each plate's transform directly, so the warp's transition
-   would restart on every frame of it and turn the fall into a lag */
-.lab.is-intro .lab-item__inner {
-  transition: none;
-}
-
 /* while the canvas is being thrown around, the plates answer quickly; the
    moment it stops they ease back to their exact, undistorted form */
 .lab.is-moving .lab-item__inner {

@@ -13,7 +13,7 @@ const LEAD = 200;
  * the draw starts; this only arms the travel, and drops both states once it has
  * finished so the layer is left with nothing to transition.
  */
-export function drawGuides() {
+function drawGuides() {
   const el = document.querySelector('.guides');
   if (!el || prefersReducedMotion()) return;
 
@@ -34,9 +34,10 @@ export function drawGuides() {
  * The version the pages call from the curtain's lift: the draw is held back
  * until the last stretch of the lift, so the grid is already being drawn as the
  * bottom of the page is uncovered instead of waiting for the curtain to leave.
- * Uses the same duration the curtain travels on.
+ * The duration is the curtain's own, so the lab's heavier cover still starts
+ * the draw in its last stretch.
  */
-export function drawGuidesWithCurtain() {
-  const delay = Math.max(0, DUR.large * 1000 - LEAD);
+export function drawGuidesWithCurtain(duration = DUR.large) {
+  const delay = Math.max(0, duration * 1000 - LEAD);
   window.setTimeout(drawGuides, delay);
 }

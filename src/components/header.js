@@ -18,21 +18,31 @@ export function initHeader() {
   const show = () =>
     gsap.to(header, { yPercent: 0, duration: DUR.slow, ease: EASE.inOut, overwrite: true });
 
-  let synced = false;
+  // Whether the header is away. The footer's position is the whole state,
+  // and it is kept here so a refresh only writes when the answer changed.
+  let hidden = false;
 
   ScrollTrigger.create({
     trigger: footer,
     start: () => `top ${offset()}px`,
-    onEnter: hide,
-    onLeaveBack: show,
+    onEnter: () => {
+      hidden = true;
+      hide();
+    },
+    onLeaveBack: () => {
+      hidden = false;
+      show();
+    },
     // A trigger created already past its start - a reload that restores a
-    // scroll position in the footer, a bfcache restore - never fires onEnter,
-    // so the header sat over the closing block until the visitor scrolled out
-    // and back in. The first refresh sets the state it was created in.
+    // scroll position in the footer, a bfcache restore, a resize that moves
+    // the footer - never fires onEnter, so the header sat over the closing
+    // block until the visitor scrolled out and back in. Every refresh now
+    // puts it where the footer is, at once: a refresh is a layout, not a
+    // scroll, and the state it corrects can be a whole screen out of date.
     onRefresh: (self) => {
-      if (synced) return;
-      synced = true;
-      if (self.isActive) gsap.set(header, { yPercent: -115 });
+      if (self.isActive === hidden) return;
+      hidden = self.isActive;
+      gsap.set(header, { yPercent: self.isActive ? -115 : 0 });
     },
   });
 }

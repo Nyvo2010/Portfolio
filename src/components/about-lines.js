@@ -1,7 +1,6 @@
 import { gsap } from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { DUR, EASE, STAGGER, DIST } from '../lib/motion.js';
-import { reduced } from '../lib/reveal.js';
+import { linkReveal, reduced, SHARE } from '../lib/reveal.js';
 
 const WORD = 'about__w';
 
@@ -100,19 +99,12 @@ export function initAboutLines() {
       );
     });
 
-    // a relayout can land with the copy already in the reading zone: show it
-    // now instead of waiting for a trigger that refresh does not replay. The
-    // threshold is the one the display lines use, so the copy and the headings
-    // beside it cannot disagree about whether they are in view.
-    const shown = lead.getBoundingClientRect().top < window.innerHeight * 0.92;
-    timeline.progress(shown ? 1 : 0);
-
-    trigger = ScrollTrigger.create({
-      trigger: lead,
-      start: 'top 92%',
-      toggleActions: 'play reverse play reverse',
-      animation: timeline,
-    });
+    // The scroll position decides here too, exactly as it does for the
+    // display type, so a relayout, a reload that restored a position and a
+    // fast wheel all show the copy in the same place. The share is the one
+    // the headings beside it travel with, so the two cannot disagree about
+    // whether they are in view.
+    trigger = linkReveal(lead, timeline, SHARE.copy);
   };
 
   build();

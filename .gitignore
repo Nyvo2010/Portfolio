@@ -43,7 +43,7 @@ Thumbs.db
 
 # perf harness output: Chrome profile folders and traces are machine-generated.
 # The .perf/*.mjs scripts are source and stay tracked.
-.perf/profile-*/
+.perf/*-profile*/
 *.cpuprofile
 
 # local-only dev tooling (agentation overlay + its deps)

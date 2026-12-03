@@ -142,8 +142,10 @@ async function boot() {
     relayoutType();
     if (aboutLines) aboutLines();
     lineReveals();
-    // a viewport change can bring a block into view that was below the fold
-    // when the reveals were built: rebuild them so nothing is left at opacity 0
+    // The soft reveals follow the scroll, so a viewport change cannot leave a
+    // block behind at opacity 0: their windows are re-read on refresh and
+    // their progress comes from the position. This pass only rebuilds them if
+    // the motion preference changed, which is why the call stays here.
     softReveals();
     renderGrainText();
   });

@@ -14,6 +14,7 @@ import { initScale } from './lib/scale.js';
 import { initLayout } from './lib/layout.js';
 import { initGrainText, renderGrainText } from './lib/grain-text.js';
 import { introHeader } from './lib/reveal.js';
+import { COVER } from './lib/motion.js';
 import { wait } from './lib/env.js';
 
 function safe(label, fn) {
@@ -57,11 +58,13 @@ async function boot() {
 
   // Runs with the curtain still up and the count already settled. The wordmark
   // is measured against the real face and painted before anyone sees it, so
-  // plain text never switches to grain in front of the visitor. The plates
-  // arrive during the same beat, so the stagger reads as the page arriving,
-  // and the header rides the same intro as the homepage.
+  // plain text never switches to grain in front of the visitor. The field is
+  // simply placed underneath, with no arrival of its own, and the header rides
+  // the same intro as the homepage.
   const reveal = async () => {
-    const canvas = await built;
+    // The plates are built and placed before the curtain lifts. Nothing is
+    // played on them after that: the field is simply already there.
+    await built;
     // The cover has a budget (see BUDGET in components/lab-loader.js), so this
     // can land after it has already lifted. The canvas wordmark and the plates
     // still want painting; the chrome intro does not, because running it late
@@ -75,12 +78,12 @@ async function boot() {
     } catch (error) {
       console.error('[lab] grain', error);
     }
-    if (canvas && canvas.reveal) canvas.reveal();
     if (!covered) return;
     safe('header', introHeader);
     // this runs with the curtain still up and the lift next, so the grid is
-    // already drawing as the canvas is uncovered
-    safe('guides', drawGuidesWithCurtain);
+    // already drawing as the canvas is uncovered; the lab's cover is heavier
+    // than a page turn, so the draw is timed to its own length
+    safe('guides', () => drawGuidesWithCurtain(COVER.gather + COVER.lift));
   };
 
   safe('loader', () => {

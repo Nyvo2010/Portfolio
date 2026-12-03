@@ -20,7 +20,7 @@ export const prefersReducedMotion = () => {
   return Boolean(mql && mql.matches);
 };
 
-export const isTouchLike = () => {
+const isTouchLike = () => {
   const hover = media('(hover: none)');
   const pointer = media('(pointer: coarse)');
   return Boolean((hover && hover.matches) || (pointer && pointer.matches));

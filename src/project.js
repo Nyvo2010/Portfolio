@@ -91,8 +91,10 @@ async function boot() {
     applyScale();
     relayoutType();
     lineReveals();
-    // rebuild the soft reveals, so a viewport change cannot leave a block that
-    // came into view sitting at opacity 0
+    // The soft reveals follow the scroll, so a viewport change cannot leave a
+    // block behind at opacity 0: their windows are re-read on refresh and
+    // their progress comes from the position. This pass only rebuilds them if
+    // the motion preference changed, which is why the call stays here.
     softReveals();
     renderGrainText();
   });

@@ -28,7 +28,6 @@ export const STAGGER = {
   line: 0.055,
   row: 0.05,
   menu: 0.04,
-  card: 0.016,
 };
 
 /**
@@ -40,8 +39,25 @@ export const LOAD = {
   cap: 0.94,
   tail: 0.2,
   hold: 0.14,
-  media: 2.2,
-  arrivalMedia: 0.32,
+};
+
+/**
+ * The lab's cover: the panel that hides the canvas until it is built.
+ *
+ * These are the same numbers in the cover (components/lab-loader.js) and the
+ * grid draw (lib/guides.js), so the pacing is one edit instead of two files
+ * that have to agree.
+ *
+ * The lift is a snap, not a wipe: the panel presses, then rips away. A long
+ * lift was what made the sequence read as a dull, slow dissolve - but firing
+ * it in a blink reads as a glitch instead, so the press and the lift keep
+ * some weight of their own. The canvas underneath does not animate: the
+ * plates are placed while the panel still covers them.
+ */
+export const COVER = {
+  arrive: 0.34, // s, the beat an arrival sees before its frame dissolves
+  gather: 0.12, // s, the panel pressing up before it rips
+  lift: 0.55, // s, the panel's travel off the canvas
 };
 
 /** Cubic bezier sampled the way CSS samples it. */
@@ -76,6 +92,11 @@ export const EASE = {
   in: (p) => 1 - enter(1 - p),
   // elements visibly travelling between two states
   inOut: bezier(0.76, 0, 0.24, 1),
+  // a panel pulled off the page: it leaves at once and then settles into
+  // its own speed. The even in-out above reads as a slide being carried
+  // off, and a curve that accelerates from a standstill begins as dead
+  // time and then leaves at full speed, which reads as a cut.
+  lift: bezier(0.3, 0.9, 0.24, 1),
 };
 
 /** Longer travel earns a little more time, inside the shared band. */

@@ -220,16 +220,10 @@ function projectPages() {
     load(id) {
       if (id !== PROJECT_MANIFEST_ID) return null;
 
-      const pages = readProjects(root).map(({ slug, name, desc, date, image }) => ({
-        slug,
-        name,
-        desc,
-        date,
-        image,
-      }));
+      const pages = readProjects(root).map(({ slug, name }) => ({ slug, name }));
 
       return [
-        `export const pages = ${JSON.stringify(pages)};`,
+        `const pages = ${JSON.stringify(pages)};`,
         `const byName = pages.reduce((map, page) => {`,
         `  map[page.name.trim().toLowerCase()] = page.slug;`,
         `  return map;`,
