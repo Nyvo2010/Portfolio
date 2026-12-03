@@ -88,6 +88,11 @@
     margin-top: calc(14 * var(--s));
   }
 
+  /* half the smaller gap, so the touch target follows the rows */
+  .row::before {
+    inset: calc(-7 * var(--s)) 0;
+  }
+
   .rows .row {
     grid-template-columns: minmax(0, 1fr) auto;
     column-gap: calc(14 * var(--s));

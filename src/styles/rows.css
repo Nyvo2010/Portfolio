@@ -85,6 +85,16 @@
   margin-top: calc(36 * var(--s));
 }
 
+/* The highlight and the cursor pick the nearest row anywhere inside the list
+   (see nearest() in src/components/rows.js), so the gap between two rows reads
+   as part of a row. Each row answers a click through half of that gap too, or
+   the lit strip has a dead band where clicking does nothing. */
+.row::before {
+  content: '';
+  position: absolute;
+  inset: calc(-18 * var(--s)) 0;
+}
+
 /* dim inactive rows on hover, like the header buttons (desktop only) */
 @media (hover: hover) {
   /* the whole list dimming or coming back is a settle, not a reaction: the
@@ -139,6 +149,35 @@
 .rows--stack .row__desc {
   grid-column: 7 / 9;
   text-align: right;
+}
+
+/* The "(Tap again)" cue belongs to a touch screen only, and only between the
+   two taps. It rides over the date instead of taking a cell of its own: an
+   absolutely positioned label never re-flows the row (the `.row > span` rule
+   above would otherwise give it a line), and the date keeps its width so the
+   name does not jump when the cue appears. */
+.row .row__cue {
+  display: none;
+}
+
+@media (hover: none) {
+  .rows--projects .row.is-active .row__cue {
+    display: block;
+    position: absolute;
+    right: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 0.72em;
+    letter-spacing: -0.02em;
+    white-space: nowrap;
+    text-align: right;
+    opacity: 0.55;
+  }
+
+  /* the cue sits on the date: the date stays in place underneath, just unlit */
+  .rows--projects .row.is-active .row__date {
+    opacity: 0;
+  }
 }
 
 /* ---------- "(Hover)" cue: top aligned with the list, right aligned in its

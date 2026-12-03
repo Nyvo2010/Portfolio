@@ -72,6 +72,7 @@ function build(root, items, kind) {
         <span class="row__name">${item.name}</span>
         <span class="row__desc">${item.desc}</span>
         ${kind === 'projects' ? `<span class="row__date">${item.date}</span>` : ''}
+        ${href ? '<span class="row__cue" aria-hidden="true">(Tap again)</span>' : ''}
       </${tag}>`;
     })
     .join('');
@@ -325,13 +326,39 @@ function interact(root, items, kind, box, media) {
     );
     window.addEventListener('blur', hide);
   } else {
+    // A thumb has no hover, so a tap does the selecting a cursor would. A row
+    // that opens a page waits for the second tap: the first one lights the row
+    // and the date slot carries the "(Tap again)" cue, so the list reads as one
+    // gesture instead of some items opening on a tap and others not.
+    let armed = -1;
+
+    const disarm = () => {
+      armed = -1;
+      hide();
+    };
+
     root.addEventListener('click', (event) => {
       const row = event.target.closest('.row');
       if (!row) return;
       const index = rows.indexOf(row);
-      if (open && current === index) hide();
-      else select(index);
+      if (index < 0) return;
+
+      if (armed === index) {
+        // a row without a page only opens and closes
+        if (row.tagName !== 'A') disarm();
+        return;
+      }
+
+      // the first tap belongs to the list, not to the link
+      if (row.tagName === 'A') event.preventDefault();
+      armed = index;
+      select(index);
     });
+
+    // No scroll handler here: a tap can scroll the page by a pixel and that
+    // used to disarm the row between the first and the second tap, so the
+    // second one selected again instead of opening. The highlight is drawn in
+    // the list's own coordinates, so scrolling does not move it off its row.
   }
 
   onLayout(() => {

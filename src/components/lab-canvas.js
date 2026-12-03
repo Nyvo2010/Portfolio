@@ -1,5 +1,5 @@
 import { gsap } from 'gsap';
-import { DUR, EASE, STAGGER } from '../lib/motion.js';
+import { DUR, EASE } from '../lib/motion.js';
 import { prefersReducedMotion } from '../lib/env.js';
 import { watchInViewVideos } from '../lib/media.js';
 import { onLayout } from '../lib/layout.js';
@@ -386,17 +386,132 @@ export function initLabCanvas(pieces = []) {
     root.style.setProperty('--drag-stretch', '0');
   }
 
+  /**
+   * The field arrives out of one vanishing point behind the centre of the
+   * canvas: every plate starts small and far back, out of focus, and comes
+   * forward onto its own slot. The lattice never moves - the intro only
+   * drives the plate inside each slot, so wrapping and the camera are
+   * untouched.
+   *
+   * The fade is the point, not the fall: every plate clears on its own, a
+   * small unblur and a rise in opacity over the last two thirds of its
+   * travel, so the field resolves piece by piece as the wave reaches it
+   * instead of blinking on once it has already landed. The travel itself
+   * runs on the entrance curve with a few pixels of give, so a plate
+   * arrives the way every row and plate on the page does.
+   *
+   * The wave is measured in pixels, not in list order: a plate's delay is
+   * its distance from the centre of the canvas, so the piece in the middle
+   * lands first and the rest leave it as a ring expanding at one speed in
+   * every direction. A per-card stagger would instead have swept the field
+   * in a diagonal, and a count-proportional one would stretch the intro to
+   * several seconds on a large folder.
+   *
+   * The ring is only the start, not the rhythm. A regular lattice puts
+   * whole rows at the same distance, and a clean ring lands them as bands
+   * that pop together. Each plate is nudged by a fraction of its delay, so
+   * the wave rolls through the field instead of blinking it on in steps.
+   */
+  const WAVE_SPEED = 2200; // px per second
+  const WAVE_JITTER = 0.09; // s, the spread of a plate's place in the ring
+  /* How far back a plate starts, and the perspective it is seen through. */
+  const DEPTH = -560;
+  const PERSPECTIVE = 1000;
+  /* How much of the ray from its slot to the centre a plate travels. */
+  const ORIGIN = 0.72;
+  /* The travel out of the depth, and the fade and unblur inside it. */
+  const FALL = DUR.large * 1.55;
+  const RESOLVE = DUR.large * 1.1;
+
   function reveal() {
     if (revealed) return;
     revealed = true;
     if (reduced) return;
-    gsap.from(field.querySelectorAll('.lab-item__inner'), {
-      opacity: 0,
-      duration: DUR.large,
-      stagger: { each: STAGGER.card, from: 'center' },
-      ease: EASE.out,
-      clearProps: 'opacity',
+
+    const halfW = vw / 2;
+    const halfH = vh / 2;
+    root.classList.add('is-intro');
+
+    const timeline = gsap.timeline({
+      // The curtain takes DUR.large to lift, and this runs the moment it
+      // starts. Waiting almost that long puts the first plate in motion just as
+      // the last of the panel clears, so the wave plays in front of the visitor
+      // instead of mostly finishing behind it.
+      delay: DUR.large,
+      onComplete: () => root.classList.remove('is-intro'),
     });
+
+    for (const instance of instances) {
+      const plate = instance.el.firstElementChild;
+      if (!plate) continue;
+
+      // where this copy is in the viewport right now; the same wrap apply()
+      // writes, so the front follows what the visitor actually sees
+      const x = halfW + wrap(instance.x - cam.x, periodX);
+      const y = halfH + wrap(instance.y - cam.y, periodY);
+
+      // Only the copies the camera can see take part. The rest are a whole
+      // period away and each one that animates holds a blurred, scaled layer
+      // of a large image through the intro - that was enough to drop the intro
+      // to single-digit frames.
+      if (x < -cell || x > vw + cell || y < -cell || y > vh + cell) continue;
+
+      // A stable offset per plate, from its slot and its wrapped copy, so the
+      // same piece always lands at the same moment - a random delay would
+      // make the wave reshuffle itself on a resize.
+      const seed = (instance.index * 7 + instance.kx * 13 + instance.ky * 3) % 5;
+      const delay =
+        Math.hypot(x - halfW, y - halfH) / WAVE_SPEED + ((seed - 2) * WAVE_JITTER) / 4;
+
+      // Where the plate sits while it is furthest back: on the ray from the
+      // centre of the canvas to its own slot, seen through the perspective it
+      // is animated in, so the field comes out of one point and spreads to
+      // where it belongs - not a row sliding up from the bottom of the
+      // screen.
+      const shrink = PERSPECTIVE / (PERSPECTIVE - DEPTH);
+      const originX = ((halfW - x) * ORIGIN) / shrink;
+      const originY = ((halfH - y) * ORIGIN) / shrink;
+
+      timeline.fromTo(
+        plate,
+        {
+          x: originX,
+          y: originY,
+          z: DEPTH,
+          transformPerspective: PERSPECTIVE,
+        },
+        {
+          x: 0,
+          y: 0,
+          z: 0,
+          transformPerspective: PERSPECTIVE,
+          duration: FALL,
+          // the entrance curve with a few pixels of give: the plate crosses
+          // the depth almost at once and then settles onto its slot
+          ease: 'back.out(0.9)',
+          clearProps: 'transform,perspective',
+        },
+        delay,
+      );
+
+      // Each plate fades in on its own, across the end of its travel: a
+      // small unblur as it clears, so a piece is neither a soft ghost for
+      // the whole of its distance nor something that appears only once it
+      // has already landed. A separate tween, so the travel keeps its own
+      // curve rather than dragging opacity and blur along it.
+      timeline.fromTo(
+        plate,
+        { opacity: 0, filter: 'blur(6px)' },
+        {
+          opacity: 1,
+          filter: 'blur(0px)',
+          duration: RESOLVE,
+          ease: EASE.out,
+          clearProps: 'opacity,filter',
+        },
+        delay + FALL - RESOLVE,
+      );
+    }
   }
 
   function start() {

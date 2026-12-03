@@ -23,6 +23,9 @@ export function initCursorHint() {
   const OFFSET_X = 18;
   const OFFSET_Y = 16;
 
+  // a short, symmetric fade: the label appears and leaves without snapping on
+  const FADE = { duration: DUR.base, ease: EASE.inOut };
+
   let shown = false;
   let xTo = null;
   let yTo = null;
@@ -48,29 +51,33 @@ export function initCursorHint() {
   const hide = () => {
     if (!shown) return;
     shown = false;
-    gsap.to(hint, { opacity: 0, duration: DUR.fast, ease: EASE.in, overwrite: 'auto' });
+    gsap.to(hint, { opacity: 0, ...FADE, overwrite: 'auto' });
   };
 
   const show = (event) => {
     if (shown) return;
     shown = true;
     place(event, true);
-    gsap.to(hint, { opacity: 1, duration: DUR.base, ease: EASE.out, overwrite: 'auto' });
+    gsap.to(hint, { opacity: 1, ...FADE, overwrite: 'auto' });
   };
 
   /**
    * A row or plate that is still arriving is not something to click yet: the
    * label used to appear over a list that had not risen into place, pointing
-   * at an item the visitor could not see. The reveals write their offset and
-   * their fade through GSAP, so its live values are the truth here. Only
-   * elements GSAP owns are read - the lab plate carries a CSS transform for its
-   * slot position, which is layout, not an entrance.
+   * at an item the visitor could not see.
+   *
+   * Only the offset decides that. It used to read opacity too, but the list
+   * dims its other rows on hover (rows.css), so the row under the cursor was
+   * anywhere between 0.32 and 1 for the length of that CSS transition - and the
+   * label is only checked on pointer movement, so a cursor that stopped on a
+   * row never got a second look. The label appeared on some hovers and not on
+   * others. The lift is the entrance that takes longer anyway, and it is the
+   * part the label cares about.
    */
   const settled = (target, reveal) => {
     for (let node = target; node instanceof Element; node = node.parentElement) {
       if (!node.matches(reveal)) continue;
       if (Math.abs(Number(gsap.getProperty(node, 'y')) || 0) > 0.5) return false;
-      if (Number(gsap.getProperty(node, 'opacity')) < 0.99) return false;
     }
     return true;
   };
