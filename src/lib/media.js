@@ -98,6 +98,20 @@ export function watchInViewVideos(root = document) {
  * later. Shared here so the same bytes are never fetched or decoded twice.
  */
 const loaded = new Map();
+// absolute sources whose bytes and decode are already on hand, so a picture
+// built from them can paint on its very first frame
+const decoded = new Set();
+
+/** One key per file: the same source is never fetched or decoded twice. */
+const keyOf = (src) => {
+  const value = String(src || '');
+  if (!value) return '';
+  try {
+    return new URL(value, document.baseURI).href;
+  } catch {
+    return value;
+  }
+};
 
 function ready(img) {
   if (img.naturalWidth) return img;
@@ -108,7 +122,7 @@ function ready(img) {
 }
 
 export function loadImage(src) {
-  const key = String(src || '');
+  const key = keyOf(src);
   if (!key) return Promise.resolve(null);
 
   const cached = loaded.get(key);
@@ -124,7 +138,15 @@ export function loadImage(src) {
     ? img.decode().catch(() => ready(img).catch(() => img))
     : ready(img).catch(() => img);
 
-  const entry = Promise.resolve(settled).then(() => img, () => img);
+  const entry = Promise.resolve(settled).then(
+    () => {
+      // decoded and in the browser's cache: the next element that uses this
+      // source can be shown straight away (see fadeIn)
+      if (img.naturalWidth) decoded.add(key);
+      return img;
+    },
+    () => img,
+  );
   loaded.set(key, entry);
   return entry;
 }
@@ -142,6 +164,14 @@ export function fadeIn(el) {
   el.classList.add('media-fade');
 
   const show = () => el.classList.add('is-loaded');
+
+  // A shot this page already fetched and decoded (every hover plate is warmed
+  // at boot, see loadImage) can paint at once: the wipe shows the picture from
+  // its first frame instead of opening on the dark plate.
+  if (el.tagName === 'IMG' && decoded.has(keyOf(el.currentSrc || el.src))) {
+    show();
+    return el;
+  }
 
   if (el.tagName === 'VIDEO') {
     if (el.readyState >= 2) show();
@@ -174,6 +204,37 @@ export function fadeIn(el) {
   // a missing file still gets its frame back, so the layout never keeps a hole
   el.addEventListener('error', show, { once: true });
   return el;
+}
+
+/**
+ * One promise for a picture already in the page: it settles when the file can
+ * actually paint, and on error as well, so nothing ever waits on a broken one.
+ * This is what lets a block ship whole - the loader waits on it - instead of
+ * appearing in pieces as the visitor scrolls into it.
+ */
+export function pictureReady(el) {
+  if (!el) return Promise.resolve();
+
+  if (el.tagName === 'VIDEO') {
+    if (el.readyState >= 2) return Promise.resolve();
+    return new Promise((resolve) => {
+      el.addEventListener('loadeddata', resolve, { once: true });
+      el.addEventListener('error', resolve, { once: true });
+    });
+  }
+
+  if (el.complete && el.naturalWidth) {
+    return el.decode ? el.decode().catch(() => {}) : Promise.resolve();
+  }
+
+  return new Promise((resolve) => {
+    const done = () => {
+      if (el.decode) el.decode().then(resolve, resolve);
+      else resolve();
+    };
+    el.addEventListener('load', done, { once: true });
+    el.addEventListener('error', resolve, { once: true });
+  });
 }
 
 /**

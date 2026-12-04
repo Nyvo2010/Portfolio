@@ -81,6 +81,7 @@ export function initCursorHint() {
   // the cursor took over a row. Only the scroll moves a reveal, and a scroll
   // clears this and hides the label with it.
   let epoch = 0;
+  let checkedAt = 0;
   const verdict = new WeakMap();
 
   const settled = (target, reveal) => {
@@ -91,9 +92,19 @@ export function initCursorHint() {
       let ok;
       if (hit && hit.epoch === epoch) {
         ok = hit.ok;
+        // A block that had not arrived yet is read again, ten times a second at
+        // most: the reveal is scrubbed by the scroll and can finish under a
+        // pointer that never moves, and a cached `false` used to keep the label
+        // away for the rest of the epoch.
+        if (!ok && performance.now() - checkedAt >= 100) {
+          ok = Math.abs(Number(gsap.getProperty(node, 'y')) || 0) <= 0.5;
+          verdict.set(node, { epoch, ok });
+          checkedAt = performance.now();
+        }
       } else {
         ok = Math.abs(Number(gsap.getProperty(node, 'y')) || 0) <= 0.5;
         verdict.set(node, { epoch, ok });
+        checkedAt = performance.now();
       }
       if (!ok) return false;
     }
@@ -107,7 +118,11 @@ export function initCursorHint() {
       'pointermove',
       (event) => {
         const target = event.target instanceof Element ? event.target.closest(selector) : null;
-        if (!target || !settled(target, reveal)) {
+        // The label belongs to the item that is actually marked: the inverting
+        // bar (or, in the lab, the raised plate) has to be on it. A row the
+        // pointer is merely passing over while the page moves beneath it is not
+        // something to invite a click on.
+        if (!target || !target.classList.contains('is-active') || !settled(target, reveal)) {
           hide();
           return;
         }

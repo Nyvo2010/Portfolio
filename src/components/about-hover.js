@@ -1,7 +1,7 @@
 import { gsap } from 'gsap';
 import { DUR, EASE } from '../lib/motion.js';
 import { fadeIn, isVideo, loadImage, watchInViewVideos } from '../lib/media.js';
-import { env, whenIdle } from '../lib/env.js';
+import { env } from '../lib/env.js';
 
 /**
  * Hovering certain words in the about copy reveals a related image floating in
@@ -27,12 +27,13 @@ export function initAboutHover() {
   // the cue names the gesture the copy actually answers to
   if (coarse && cue) cue.textContent = '(Tap)';
 
-  // three small pictures, shared with the reveal below: without this the first
-  // hover on each word opened an empty frame and filled it a beat later
+  // three small pictures, shared with the reveal below, requested at boot: the
+  // idle queue fired after the curtain was already up, so the first hover on a
+  // word opened an empty frame and filled it a beat later
   const sources = words.map((word) => word.dataset.image).filter(Boolean);
-  if (!env().slowNetwork) {
-    whenIdle(() => sources.forEach((src) => loadImage(src)), 800);
-  }
+  const shots = env().slowNetwork
+    ? Promise.resolve()
+    : Promise.all(sources.map((src) => loadImage(src)));
 
   gsap.set(media, { xPercent: -50, yPercent: -50, opacity: 0, scale: 0.94 });
 
@@ -102,7 +103,7 @@ export function initAboutHover() {
 
     window.addEventListener('scroll', hide, { passive: true });
     window.addEventListener('blur', hide);
-    return;
+    return shots;
   }
 
   words.forEach((word) => {
@@ -121,5 +122,18 @@ export function initAboutHover() {
     });
   });
 
+  // The page moved under the cursor, so the word that was hovered is no longer
+  // the one there - and the frame's magnet was measured against the old
+  // layout. Put both away and let the next hover ask again.
+  window.addEventListener(
+    'scroll',
+    () => {
+      box = null;
+      hide();
+    },
+    { passive: true },
+  );
+
   window.addEventListener('blur', hide);
+  return shots;
 }

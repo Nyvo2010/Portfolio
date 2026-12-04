@@ -73,10 +73,14 @@
       <span class="loader__pct" data-loader-pct></span>
     </div>
     <script>
-      /* The count starts from markup, so the curtain never sits at 0% while the
-         bundle is still parsing; the bundle only finishes it off.
-         The timings mirror LOAD in src/lib/motion.js (0.9s to 94%, then a 0.2s
-         tail to 100%), so both pages count on the same curve.
+      /* The count lives in the markup, so it is on screen the moment Inter
+         arrives (src/lib/fonts.js reveals the digits), not when the bundle has
+         finished booting.
+         It climbs at a nearly linear pace of its own and leans towards the real
+         progress the bundle reports through window.__loaderProgress: a fast
+         load finishes the number sooner, a slow one stretches it. While a big
+         block of work is still running it slows to a creep rather than
+         freezing. The bundle finishes it at 100% once the page is ready.
          The failsafe matters more than the count: an old browser that cannot
          parse the module, a blocked script or an early runtime error must never
          leave a fixed curtain over the whole page. */
@@ -93,24 +97,93 @@
         } catch (error) {}
 
         var value = 0;
+        var target = 0;
         var done = false;
+        var finishing = false;
         var raf = 0;
+        var last = 0;
+        var settled = false;
+        var settle = function () {};
+
+        /* The module holds the curtain on this, so the count is always read
+           from its first digit to its last, however long the bundle took to
+           arrive before it. */
+        var counted = new Promise(function (resolve) {
+          settle = function () {
+            if (settled) return;
+            settled = true;
+            resolve();
+          };
+        });
 
         function draw(next) {
           value = next;
-          if (label) label.textContent = Math.round(next) + '%';
+          if (label) label.textContent = Math.round(next * 100) + '%';
         }
 
-        function to(target, ms) {
+        function climb(now) {
+          if (finishing || done) return;
+          if (!last) last = now;
+          // a stalled frame must pause the number, not make it jump
+          var dt = Math.min(0.2, Math.max(0, (now - last) / 1000));
+          last = now;
+
+          // nothing is counted behind the hidden label: the first digit the
+          // visitor sees is 0%
+          if (
+            target > 0 &&
+            document.documentElement.hasAttribute('data-font-ready')
+          ) {
+            var gap = target - value;
+            var speed;
+            if (gap > 0.002) {
+              // pulled towards the work that has actually finished, and never
+              // faster than a steady read: the whole range takes at least a
+              // second however quick the connection is
+              speed = Math.min(0.9, 0.3 + gap * 1.4);
+            } else {
+              // the page is catching up: a slow creep, capped at 90%, so the
+              // number is never frozen while something big is still working
+              speed = value < 0.9 ? 0.08 : 0;
+            }
+            draw(Math.min(0.985, value + speed * dt));
+          }
+
+          raf = requestAnimationFrame(climb);
+        }
+
+        /* Linear, at the same pace as the climb: the last stretch must read
+           like the rest of the count, not like an ease out to 100. */
+        function to(goal, ms, then) {
           if (raf) cancelAnimationFrame(raf);
           var from = value;
-          var start = performance.now();
+          var began = performance.now();
           (function step(now) {
-            var t = Math.min(1, (now - start) / ms);
-            draw(from + (target - from) * (1 - Math.pow(1 - t, 3)));
-            if (t < 1) raf = requestAnimationFrame(step);
-            else raf = 0;
-          })(start);
+            var t = Math.min(1, (now - began) / ms);
+            draw(from + (goal - from) * t);
+            if (t < 1) {
+              raf = requestAnimationFrame(step);
+            } else {
+              raf = 0;
+              if (then) then();
+            }
+          })(began);
+        }
+
+        /* The real progress of the page's work, 0..1, reported by the bundle. */
+        function progress(fraction) {
+          if (done || finishing) return;
+          var next = Math.max(0, Math.min(1, Number(fraction) || 0));
+          if (next > target) target = next;
+        }
+
+        /* The last stretch keeps the pace of the rest: the same bounded speed,
+           so a count that was held up by the load never sprints to 100%. */
+        function finish() {
+          if (done || finishing) return;
+          finishing = true;
+          var left = Math.max(0, 1 - value);
+          to(1, Math.max(200, (left / 0.9) * 1000), settle);
         }
 
         function dismiss() {
@@ -130,26 +203,20 @@
           }, 600);
         }
 
-        window.__loaderFinish = function () {
-          if (done) return;
-          if (value >= 99.5) {
-            draw(100);
-            return;
-          }
-          to(100, 200);
-        };
+        window.__loaderFinish = finish;
+        window.__loaderProgress = progress;
         window.__loaderDismiss = dismiss;
+        window.__loaderCounted = counted;
 
         if (arriving) {
-          draw(100);
+          draw(1);
+          settle();
         } else {
-          var started = performance.now();
-          (function climb(now) {
-            var t = Math.min(1, (now - started) / 900);
-            draw((1 - Math.pow(1 - t, 3)) * 94);
-            if (t < 1) raf = requestAnimationFrame(climb);
-            else raf = 0;
-          })(started);
+          raf = requestAnimationFrame(climb);
+          /* a face that never arrives must not leave the count hidden */
+          setTimeout(function () {
+            document.documentElement.setAttribute('data-font-ready', '');
+          }, 2500);
         }
 
         /* the module normally removes it in well under a second */

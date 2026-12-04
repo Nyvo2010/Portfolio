@@ -112,7 +112,10 @@
     transition-duration: var(--motion-fast);
   }
 
-  .rows:hover .row:not(.is-active) {
+  /* Only a list that has a marked row dims the others: the bare presence of
+     the cursor in the list is not a hover of anything. `is-lit` is set with the
+     inverting bar itself (see setLit in src/components/rows.js). */
+  .rows.is-lit .row:not(.is-active) {
     opacity: 0.32;
   }
 }

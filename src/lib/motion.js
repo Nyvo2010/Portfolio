@@ -31,8 +31,9 @@ export const STAGGER = {
 };
 
 /**
- * The loader's count and tail. The inline scripts in index.html and
- * labs/index.html mirror these numbers so the first paint and the module agree.
+ * The loader's count and tail. The homepage's number is paced by the progress
+ * its boot reports (see the inline script in index.html), so it uses `tail`
+ * only; the lab's cover runs on these timings under its folder probe.
  */
 export const LOAD = {
   count: 0.9,

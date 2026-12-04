@@ -25,21 +25,29 @@ import { env, isFinePointer, onMediaChange, prefersReducedMotion } from './env.j
  * a complete revert.
  */
 
-/** Per 60fps frame. Higher is tighter, 1 is native. */
-const LERP = 0.06;
+/**
+ * The glide's time constant, in seconds: the share of the distance left that a
+ * frame covers is 1 - e^(-dt / GLIDE), so the same gesture travels the same
+ * path on a 120Hz screen, a 60Hz one and across a dropped frame. The glide is
+ * about 95% of the way there in three time constants; a bigger number is a
+ * longer, deeper glide.
+ */
+const GLIDE = 0.22;
 /**
  * How much of the wheel's distance the page actually travels. The browser
  * moves the page by the whole notch, 100-120px, which throws it past a whole
  * section in two flicks. Taking less of it keeps the design's pacing, so the
  * type and the plates are read as they go past instead of glimpsed.
  */
-const SENSITIVITY = 0.70;
+const SENSITIVITY = 0.68;
 /**
- * A pure exponential never quite finishes: at this lerp the last few pixels
- * crawl for nearly a second, which reads as the page lagging behind the wheel.
- * A floor on the step keeps the ease while making the glide arrive.
+ * A pure exponential never quite finishes: its last few pixels crawl for nearly
+ * a second, which reads as the page lagging behind the wheel. A floor on the
+ * step makes the glide arrive; it fades out with the distance left (but only to
+ * a third of itself) so the end stays an ease instead of a steady crawl that
+ * suddenly stops.
  */
-const MIN_STEP = 2.2;
+const MIN_STEP = 1.6;
 /** Below this many px the glide has arrived. */
 const SETTLE = 0.5;
 /** An end of the page within this many px counts as the end. */
@@ -78,13 +86,17 @@ function measure(now = performance.now()) {
 }
 
 function step(now) {
-  // Normalised to 60fps frames, so a 120Hz screen and a dropped frame feel the
-  // same instead of halving or doubling the amount of smoothing.
-  const dt = last ? Math.min(64, now - last) / 16.667 : 1;
+  // Seconds, capped so a stalled tab or a dropped frame catches up in one
+  // visible move instead of leaping the page.
+  const dt = last ? Math.min(64, now - last) / 1000 : 1 / 60;
+  const frames = dt * 60;
   last = now;
 
   const remaining = target - current;
-  const ease = 1 - Math.pow(1 - LERP, dt);
+  // Exponential pursuit on a time constant: one glide shape for every refresh
+  // rate. The per-frame mix it replaced travelled visibly faster on a 120Hz
+  // screen, because the same fraction was taken twice as often.
+  const ease = 1 - Math.exp(-dt / GLIDE);
   let stepPx = remaining * ease;
   // The floor makes the last few pixels arrive instead of crawling, but it must
   // never carry the page past the target. A step larger than what is left
@@ -92,7 +104,7 @@ function step(now) {
   // positions trade places 2-3px apart for as long as the loop runs: that was
   // the bounce at the end of every scroll. Capping the floor at the distance
   // left also lets the glide land exactly on the target.
-  const floor = MIN_STEP * dt;
+  const floor = MIN_STEP * frames * (0.35 + 0.65 * Math.min(1, Math.abs(remaining) / 90));
   if (Math.abs(stepPx) < floor) {
     stepPx = Math.sign(remaining) * Math.min(floor, Math.abs(remaining));
   }

@@ -30,7 +30,9 @@ import { nextFrame } from './lib/env.js';
 
 gsap.registerPlugin(ScrollTrigger);
 
-// The curtain's number must be in Inter, never the fallback it would swap out of
+// The curtain's number must be in Inter, never the fallback it would swap out
+// of. Requesting the face first also gets the number on screen as early as it
+// can be drawn in the right type.
 revealCurtainCount();
 
 // iOS/Android report a resize every time the URL bar slides away. Recomputing
@@ -77,6 +79,15 @@ function relayoutType() {
   document.querySelectorAll(SPLIT).forEach((el) => unsplit(el));
   fitDisplays();
   splitAll();
+}
+
+/**
+ * What the page's work is actually up to, for the number on the curtain
+ * (index.html). It paces the count, so the number never runs ahead of the
+ * loading it is there to report.
+ */
+function progress(fraction) {
+  if (typeof window.__loaderProgress === 'function') window.__loaderProgress(fraction);
 }
 
 /** One failing effect must never stop the rest of the page from booting. */
@@ -129,11 +140,11 @@ async function boot() {
   safe('links', initLinks);
   safe('page transition', initPageTransition);
   safe('lists', mountLists);
-  safe('lab hint', initLabHint);
   safe('about hover', initAboutHover);
   safe('cursor hint', initCursorHint);
   safe('clock', initClock);
   safe('menu', initMenu);
+  progress(0.08);
 
   // One ordered pass for every viewport change, installed before the first
   // paint so a resize during boot and one after it take the same path.
@@ -163,6 +174,7 @@ async function boot() {
   // after the type pass and with the real face: the about copy is split into
   // words per rendered line here, and again whenever the viewport changes
   aboutLines = safe('about lines', initAboutLines);
+  progress(0.2);
 
   // the hidden states have to exist while the curtain still covers the page,
   // otherwise the first thing the page does is show its finished layout and
@@ -181,12 +193,25 @@ async function boot() {
     console.error('[portfolio] grain', error);
   }
 
+  // the hero's canvases are the longest block of work in the boot
+  progress(0.55);
+
+  // The lab teaser sits two or three screens down, so its plates are fetched
+  // and decoded here - after the hero is painted, under the curtain - and the
+  // lift waits for them. Built on arrival instead, its frames were still
+  // filling in as the visitor scrolled into them.
+  const pictures = Promise.resolve(safe('lab hint', initLabHint));
+  pictures.then(
+    () => progress(0.9),
+    () => progress(0.9),
+  );
+
   // the hero plays as the curtain lifts, not after it has gone
   await initLoader(() => {
     heroIntro();
     // the grid starts drawing as the curtain uncovers the bottom of the page
     safe('guides', drawGuidesWithCurtain);
-  });
+  }, pictures);
 
   safe('header', initHeader);
   safe('hero', initHero);

@@ -5,25 +5,25 @@
  * and then change face mid-count, which read as a glitch.
  *
  * The critical style in each page keeps the digits hidden; this uncovers them
- * once the real face is in. There is no timeout on purpose: a late font means
- * the number starts a beat later, while a timed reveal would bring back exactly
- * the swap it exists to prevent. A font that fails to load settles the promise
- * too, so the count can never be hidden for good.
+ * once the real face is in - as early as the digits can be drawn correctly, so
+ * the number is on screen for as much of the load as possible. There is no
+ * timeout on purpose: a late font means the number starts a beat later, while a
+ * timed reveal would bring back exactly the swap it exists to prevent. A font
+ * that fails to load settles the promise too, so the count can never be hidden
+ * for good (the markup also uncovers it as a last resort).
  */
 const READY = 'data-font-ready';
 
-let started = false;
+let gate = null;
+let revealed = false;
 
-export function revealCurtainCount() {
-  if (started || typeof document === 'undefined') return;
-  started = true;
+/** Requests the digit face once and hands back the promise for it. */
+function fontsReady() {
+  if (gate) return gate;
 
-  const root = document.documentElement;
-  const show = () => root.setAttribute(READY, '');
-
-  if (!document.fonts || !document.fonts.ready) {
-    show();
-    return;
+  if (typeof document === 'undefined' || !document.fonts || !document.fonts.ready) {
+    gate = Promise.resolve();
+    return gate;
   }
 
   // Ask for the face the page is set in, so the wait does not depend on whether
@@ -36,5 +36,16 @@ export function revealCurtainCount() {
     }
   }
 
-  document.fonts.ready.then(show, show);
+  gate = document.fonts.ready.then(
+    () => {},
+    () => {},
+  );
+  return gate;
+}
+
+/** Uncovers the digits as soon as the face is in, and starts their count. */
+export function revealCurtainCount() {
+  if (revealed || typeof document === 'undefined') return;
+  revealed = true;
+  fontsReady().then(() => document.documentElement.setAttribute(READY, ''));
 }

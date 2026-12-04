@@ -13,7 +13,7 @@ import { initPageTransition } from './components/page-transition.js';
 import { initHeader } from './components/header.js';
 import { initScale } from './lib/scale.js';
 import { fitText } from './lib/fit.js';
-import { fadeIn, watchInViewVideos, warmMedia } from './lib/media.js';
+import { fadeIn, pictureReady, watchInViewVideos, warmMedia } from './lib/media.js';
 import { initLayout, onLayout } from './lib/layout.js';
 import { lineReveals, softReveals, introHeader } from './lib/reveal.js';
 import { splitGroup, unsplit } from './lib/split.js';
@@ -124,11 +124,21 @@ async function boot() {
     console.error('[project] grain', error);
   }
 
+  // The shot the page lands on is part of its first frame: the lift waits for
+  // it, the same way the homepage's lift waits for the lab teaser. A page that
+  // opens on an empty hero plate is the whole loading screen spent for nothing.
+  // The gallery below stays lazy and starts a screen early (see `media`).
+  const pictures = Promise.all(
+    [...document.querySelectorAll('.project-hero__media img, .project-hero__media video')].map(
+      pictureReady,
+    ),
+  );
+
   await initLoader(() => {
     introHeader();
     // the grid starts drawing as the curtain uncovers the bottom of the page
     safe('guides', drawGuidesWithCurtain);
-  });
+  }, pictures);
 
   safe('header', initHeader);
 

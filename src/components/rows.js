@@ -10,7 +10,7 @@ import {
 } from 'simple-icons';
 import { vsCodePath } from '../lib/icons.js';
 import { DUR, EASE } from '../lib/motion.js';
-import { env, whenIdle } from '../lib/env.js';
+import { env } from '../lib/env.js';
 import { onLayout } from '../lib/layout.js';
 import { projects, stack } from '../data.js';
 import { projectHref } from 'virtual:project-pages';
@@ -99,6 +99,19 @@ function interact(root, items, kind, box, media) {
   const hasMedia = (index) => kind === 'stack' || Boolean(items[index]?.image);
   let current = -1;
   let open = false;
+  // whether the inverting box is showing for `current`
+  let lit = false;
+
+  /**
+   * The bar, and the dim it causes, belong to a row that has landed and is
+   * actually under the pointer. `is-lit` on the list is what rows.css keys the
+   * dim off, so hovering the list while no row is marked leaves every row at
+   * full strength.
+   */
+  const setLit = (on) => {
+    lit = on;
+    root.classList.toggle('is-lit', on);
+  };
 
   gsap.set(media, { xPercent: -50, yPercent: -50, opacity: 0, scale: 0.94 });
   // the bar is one pixel tall and scales to the row: scaling is a compositor
@@ -129,6 +142,7 @@ function interact(root, items, kind, box, media) {
       // pointermove forced a layout for each step the cursor took
       left: listRect.left,
       width: listRect.width,
+      height: listRect.height,
       centre: listRect.top + listRect.height / 2,
       top: listRect.top,
       // Layout positions, not rects: a row measured while it is still lifting
@@ -170,6 +184,7 @@ function interact(root, items, kind, box, media) {
   };
 
   const hide = () => {
+    setLit(false);
     if (!open) return;
     open = false;
     current = -1;
@@ -276,25 +291,36 @@ function interact(root, items, kind, box, media) {
   // recalc, and a hover would pay one for every step the cursor took. Only the
   // scroll moves a row's lift, and a scroll drops this cache.
   let epoch = 0;
+  let checkedAt = 0;
   const lift = new WeakMap();
 
   const settled = (row) => {
     const hit = lift.get(row);
-    if (hit && hit.epoch === epoch) return hit.ok;
+    if (hit && hit.epoch === epoch) {
+      if (hit.ok) return true;
+      // The cascade is scrubbed by the scroll and can land under a pointer that
+      // never moves, so a row that has not arrived yet is read again - ten
+      // times a second at most, never once per pointermove.
+      if (performance.now() - checkedAt < 100) return false;
+    }
     const ok = Math.abs(Number(gsap.getProperty(row, 'y')) || 0) < 0.5;
     lift.set(row, { epoch, ok });
+    checkedAt = performance.now();
     return ok;
   };
 
   const select = (index, event) => {
     const row = rows[index];
-    if (!row || !settled(row)) {
-      // nothing to mark yet: clear a previous highlight instead of leaving one
-      // sitting over a row that has not arrived
+    if (!row) {
       hide();
       return;
     }
 
+    // A row still rising from the list's reveal is not on screen yet, so the
+    // inverting box waits for it. The shot does not: a visitor who scrolls down
+    // and hovers at once is asking for the picture, and holding it back until
+    // the cascade ends read as a list with no media at all.
+    const ready = settled(row);
     const changed = index !== current;
 
     if (changed) {
@@ -303,8 +329,9 @@ function interact(root, items, kind, box, media) {
       if (open) root.classList.add('is-switching');
 
       current = index;
-      rows.forEach((item, i) => item.classList.toggle('is-active', i === index));
-      const rect = boxRect(index);
+      setLit(ready);
+      rows.forEach((item, i) => item.classList.toggle('is-active', ready && i === index));
+      const rect = ready ? boxRect(index) : null;
 
       if (rect) {
         boxY(rect.y);
@@ -317,7 +344,12 @@ function interact(root, items, kind, box, media) {
     // while the cursor travels inside a row only fights the running tween
     if (changed || !open) {
       open = true;
-      gsap.to(box, { opacity: 1, duration: DUR.base, ease: EASE.out, overwrite: 'auto' });
+      gsap.to(box, {
+        opacity: ready ? 1 : 0,
+        duration: DUR.base,
+        ease: EASE.out,
+        overwrite: 'auto',
+      });
       gsap.to(media, {
         opacity: hasMedia(index) ? 1 : 0,
         scale: 1,
@@ -325,6 +357,16 @@ function interact(root, items, kind, box, media) {
         ease: EASE.out,
         overwrite: 'auto',
       });
+    } else if (ready && !lit) {
+      // the row has landed under a pointer that has not moved since
+      setLit(true);
+      rows.forEach((item, i) => item.classList.toggle('is-active', i === index));
+      const rect = boxRect(index);
+      if (rect) {
+        boxY(rect.y);
+        boxScale(rect.height);
+      }
+      gsap.to(box, { opacity: 1, duration: DUR.base, ease: EASE.out, overwrite: 'auto' });
     }
 
     if (event) magnet(event);
@@ -339,8 +381,10 @@ function interact(root, items, kind, box, media) {
     window.addEventListener(
       'scroll',
       () => {
-        // the list has moved under the cursor: its boxes, and every row's
-        // lift, are stale
+        // The list has moved under the cursor: its boxes, and every row's lift,
+        // are stale. Nothing stays lit or highlighting either - a cursor that
+        // merely rests somewhere while the page passes under it is not hovering
+        // anything, and the next pointermove picks the row up again.
         geometry = null;
         epoch += 1;
         hide();
@@ -394,25 +438,23 @@ function interact(root, items, kind, box, media) {
 }
 
 export function mountLists() {
-  // Warm the hover shots once the page is idle, not during boot: on a slow
-  // connection they used to compete with the font and the portrait, and the
-  // loader waited for all of them. The timeout is short because the first hover
-  // usually comes long before a long idle ever arrives - and a shot that is
-  // still in flight now fades into its plate instead of missing the wipe.
-  // Metered connections load on demand.
-  if (!env().slowNetwork) {
-    whenIdle(() => {
-      projects.forEach((item) => {
-        if (!item.image || isVideo(item.image)) return;
-        loadImage(item.image);
-      });
-    }, 800);
-  }
-
   document.querySelectorAll('[data-rows]').forEach((root) => {
     const kind = root.dataset.rows === 'stack' ? 'stack' : 'projects';
     const items = kind === 'stack' ? stack : projects;
     const { box, media } = build(root, items, kind);
     interact(root, items, kind, box, media);
   });
+
+  // Every hover shot is requested at boot, beside the rest of the page, not on
+  // the idle queue. The list is two screens down and a fast scroll reaches it
+  // within seconds, and a shot that is still in flight is a dark frame under
+  // the wipe - the whole reason the plate looked empty. Metered connections
+  // keep loading on demand.
+  if (env().slowNetwork) return Promise.resolve();
+
+  return Promise.all(
+    projects
+      .filter((item) => item.image && !isVideo(item.image))
+      .map((item) => loadImage(item.image)),
+  );
 }

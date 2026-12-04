@@ -935,22 +935,37 @@ export async function initGrainText(selector = '[data-grain]') {
         entries.forEach((entry) => {
           if (!entry.isIntersecting) return;
           observer.unobserve(entry.target);
+          const paint = async () => {
+            try {
+              if (await renderElementAsync(entry.target)) rendered.add(entry.target);
+            } catch (error) {
+              console.error('[portfolio] grain', error);
+            }
+          };
+
+          // A block that is already in view - a jump link, a restored position,
+          // a fling that outran the lead below - is painted at once. Deferring
+          // it would swap its plain text for the canvas in front of the person
+          // reading it, which reads as the text redrawing itself.
+          const rect = entry.target.getBoundingClientRect();
+          if (rect.bottom > 0 && rect.top < window.innerHeight) {
+            paint();
+            return;
+          }
+
           // Deferred so a block entering during a scroll never blocks the
           // scroll itself. Lines are painted across frames for the same
           // reason: a 15-line paragraph must not become one 200ms task.
           whenIdle(() => {
             // starting this paint mid-scroll competes with the scroll itself
-            whenScrollSettled(async () => {
-              try {
-                if (await renderElementAsync(entry.target)) rendered.add(entry.target);
-              } catch (error) {
-                console.error('[portfolio] grain', error);
-              }
-            });
+            whenScrollSettled(paint);
           }, 500);
         });
       },
-      { rootMargin: '400px 0px' },
+      // Twice the old lead: the paint is what has to be finished before the
+      // block is looked at, and a fast scroll covers 400px well inside the idle
+      // wait that follows.
+      { rootMargin: '800px 0px' },
     );
 
     below.forEach((el) => observer.observe(el));

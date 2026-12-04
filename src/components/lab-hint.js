@@ -1,8 +1,7 @@
 import { labHome } from '../data.js';
 import { getLabPiecesBySlug } from '../lib/lab-pieces.js';
-import { fadeIn, isVideo, watchInViewVideos } from '../lib/media.js';
+import { fadeIn, isVideo, pictureReady, watchInViewVideos } from '../lib/media.js';
 import { onLayout } from '../lib/layout.js';
-import { whenIdle, whenScrollSettled } from '../lib/env.js';
 
 /**
  * Five overlapping plates on the homepage. The slots are fixed so the cluster
@@ -15,76 +14,20 @@ const SLOT_WIDTHS = [27, 22, 23, 29, 27];
 /** Keeps a very tall piece inside the cluster frame without cropping it. */
 const widthFor = (item, base) => Math.min(base, 43 * (item.w / item.h));
 
+/**
+ * Returns a promise for the five plates' pictures, so the loading screen can
+ * hold the curtain until the teaser is whole.
+ *
+ * The cluster sits two or three screens down, and it used to be built only
+ * once it came within a screen of the viewport: scrolling into it meant
+ * watching five frames fill in one after the other. It is built during boot
+ * instead - after the hero has been painted, so the grain still gets the first
+ * frame - and the lift waits for the pictures.
+ */
 export function initLabHint() {
   const cluster = document.querySelector('[data-lab-cluster]');
-  if (!cluster) return;
-
-  // The cluster sits two or three screens down. Probing its pieces here at
-  // boot decoded all five of those images while the hero was still painting,
-  // and that time came straight out of the grain. The frame keeps its size
-  // whatever is drawn into it, so the teaser is built once it is within a
-  // screen of the viewport: the plates are in place long before it is seen.
-  let started = false;
-  let mounting = false;
-  let near = null;
-  let seen = null;
-
-  const run = () => {
-    // nothing left to upgrade: the plates are already on their way
-    if (seen) seen.disconnect();
-    seen = null;
-    // the urgent path can arrive while the deferred one is already running
-    if (mounting) return;
-    mounting = true;
-    mount(cluster);
-  };
-
-  const begin = (urgent) => {
-    if (mounting) {
-      if (near) near.disconnect();
-      near = null;
-      return;
-    }
-
-    if (near) near.disconnect();
-    near = null;
-
-    // Already on screen (a jump link, a fast scroll, a restored position): the
-    // plates have to start loading now. Waiting for the idle queue and the
-    // scroll to settle is what left the cluster empty exactly when it was first
-    // looked at. The deferred path still applies when the section is only near.
-    if (urgent) {
-      run();
-      return;
-    }
-
-    if (started) return;
-    started = true;
-    whenIdle(() => whenScrollSettled(run), 400);
-  };
-
-  if (typeof IntersectionObserver !== 'function') {
-    begin(true);
-    return;
-  }
-
-  // a screen of lead, so the probe, the image loads and the first layout all
-  // happen while the section is still out of sight, off the scroll's frames
-  near = new IntersectionObserver(
-    (entries) => {
-      if (entries.some((entry) => entry.isIntersecting)) begin(false);
-    },
-    { rootMargin: '1200px 0px' },
-  );
-
-  // already on screen, through a jump link or an unusually tall viewport:
-  // there is nothing to wait for
-  seen = new IntersectionObserver((entries) => {
-    if (entries.some((entry) => entry.isIntersecting)) begin(true);
-  });
-
-  near.observe(cluster);
-  seen.observe(cluster);
+  if (!cluster) return Promise.resolve();
+  return mount(cluster);
 }
 
 async function mount(cluster) {
@@ -137,6 +80,7 @@ async function mount(cluster) {
   watchInViewVideos(cluster);
 
   const cards = [...cluster.querySelectorAll('.lab-card')];
+  const pictures = [...cluster.querySelectorAll('img')].map(pictureReady);
 
   // a plate holds its dark frame until its piece can paint, on the same fade
   // as every other picture that arrives after its block
@@ -241,4 +185,8 @@ async function mount(cluster) {
   cluster.addEventListener('focusout', (event) => {
     if (!cluster.contains(event.relatedTarget)) clear();
   });
+
+  // Settles once every plate can paint (or once its file has failed), so the
+  // curtain uncovers the cluster with its pictures already in place.
+  await Promise.all(pictures);
 }
