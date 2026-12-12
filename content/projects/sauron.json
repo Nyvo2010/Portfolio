@@ -31,6 +31,18 @@
       "alt": "Sauron drone flight test — infrared camera detecting heat sources",
       "w": 1078,
       "h": 1496
+    },
+    {
+      "src": "/assets/projects/sauron/drone-view.webp",
+      "alt": "View from the drone above a green field, looking down on three people and their equipment in low sunlight",
+      "w": 5312,
+      "h": 2988
+    },
+    {
+      "src": "/assets/projects/sauron/bottom-drone.webp",
+      "alt": "The drone seen from below, silhouetted against a blue cloudy sky",
+      "w": 3024,
+      "h": 4032
     }
   ],
   "body": [
