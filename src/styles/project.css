@@ -106,3 +106,18 @@
   letter-spacing: -0.045em;
   color: rgba(243, 243, 243, 0.82);
 }
+
+/* inline links written in project body copy as Markdown [text](url) */
+.project-copy__link {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+  text-decoration-thickness: 1px;
+  text-decoration-color: rgba(243, 243, 243, 0.45);
+  transition: text-decoration-color 200ms ease, color 200ms ease;
+}
+
+.project-copy__link:hover {
+  color: #f3f3f3;
+  text-decoration-color: currentColor;
+}

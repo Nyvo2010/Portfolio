@@ -30,6 +30,12 @@ export const projects = [
     image: '/assets/projects/sauron.webp',
   },
   {
+    name: 'Session 10',
+    desc: 'Brand, UI, and site for digital product',
+    date: '20.11.26',
+    image: '/assets/projects/session10.webp',
+  },
+  {
     name: 'Veritas',
     desc: 'OS deep research agent',
     date: '10.10.26',

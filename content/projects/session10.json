@@ -1,0 +1,42 @@
+{
+  "slug": "session10",
+  "name": "Session 10",
+  "desc": "Brand, UI, and site for digital product",
+  "date": "20.11.26",
+  "image": "/assets/projects/session10.webp",
+  "imageAlt": "Session 10 web app interface",
+  "imageW": 1200,
+  "imageH": 758,
+  "gallery": [
+    {
+      "src": "/assets/projects/session10/scroll-through.webm",
+      "alt": "Scroll through the Session 10 exam planner",
+      "w": 2560,
+      "h": 1440
+    },
+    {
+      "src": "/assets/projects/session10/wordmark.webp",
+      "alt": "Session 10 wordmark",
+      "w": 2400,
+      "h": 1600
+    },
+    {
+      "src": "/assets/projects/session10/product-dashboard.webp",
+      "alt": "Session 10 product dashboard",
+      "w": 3840,
+      "h": 2160
+    },
+    {
+      "src": "/assets/projects/session10/signup.webm",
+      "alt": "Session 10 signup web",
+      "w": 2560,
+      "h": 1440
+    }
+  ],
+  "body": [
+    "Session 10 is a digital product that helps students plan and prepare for exams.",
+    "The UI is built around a clean, focused workflow that reduces friction when scheduling study sessions.",
+    "I had alot of fun designing the brand, UI, and website for this product. I spent alot of time on tiny details and components.",
+    "Click [here](https://session10.com) to visit the website."
+  ]
+}

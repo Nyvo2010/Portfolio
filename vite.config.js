@@ -78,6 +78,37 @@ const escapeHtml = (value = '') =>
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
 
+const linkify = (text) =>
+  text.replace(/https?:\/\/[^\s<>"')\]]+/g, (url) =>
+    `<a class="project-copy__link" href="${url}" target="_blank" rel="noopener">${url}</a>`,
+  );
+
+/**
+ * Minimal inline Markdown for project body copy: `[text](url)` links and bare
+ * URLs become anchors; everything else is escaped. Only these two forms are
+ * supported, which keeps the render safe and predictable.
+ */
+function renderInline(text) {
+  const escaped = escapeHtml(text);
+  const parts = [];
+  const pattern = /\[([^\]]+)\]\(([^)\s]+)\)/g;
+  let last = 0;
+  let match;
+
+  while ((match = pattern.exec(escaped))) {
+    parts.push(linkify(escaped.slice(last, match.index)));
+    const label = match[1];
+    const href = match[2];
+    parts.push(
+      `<a class="project-copy__link" href="${href}" target="_blank" rel="noopener">${label}</a>`,
+    );
+    last = pattern.lastIndex;
+  }
+
+  parts.push(linkify(escaped.slice(last)));
+  return parts.join('');
+}
+
 /** Every content/projects/*.json is a page. Nothing else is listed by hand. */
 function readProjects(root) {
   const dir = path.join(root, PROJECT_DIR);
@@ -129,7 +160,7 @@ function renderProjectPage(template, project) {
     .join('\n');
 
   const body = (project.body || [])
-    .map((paragraph) => `            <p class="project-copy__p">${escapeHtml(paragraph)}</p>`)
+    .map((paragraph) => `<p class="project-copy__p">${renderInline(String(paragraph))}</p>`)
     .join('\n');
 
   const size =
@@ -353,6 +384,13 @@ export default defineConfig(() => {
 
   return {
     plugins: [labManifest(), projectPages(), notFoundPage()],
+    // The local-only dev overlay (src/dev/agentation.local.jsx, gitignored) is
+    // pulled in with `@vite-ignore`, so Vite never scans it and does not learn
+    // about its bare imports. Declaring them here keeps the optimizer from
+    // failing with "Failed to resolve import react" on a fresh dev server.
+    optimizeDeps: {
+      include: ['react', 'react-dom', 'react-dom/client', 'agentation'],
+    },
     build: {
       target: ['es2018', 'safari13'],
       cssTarget: 'safari13',
