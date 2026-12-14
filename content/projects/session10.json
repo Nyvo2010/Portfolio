@@ -9,16 +9,22 @@
   "imageH": 758,
   "gallery": [
     {
+      "src": "/assets/projects/session10/wordmark.webp",
+      "alt": "Session 10 wordmark",
+      "w": 2400,
+      "h": 1600
+    },
+    {
       "src": "/assets/projects/session10/scroll-through.webm",
       "alt": "Scroll through the Session 10 exam planner",
       "w": 2560,
       "h": 1440
     },
     {
-      "src": "/assets/projects/session10/wordmark.webp",
-      "alt": "Session 10 wordmark",
-      "w": 2400,
-      "h": 1600
+      "src": "/assets/projects/session10/hero-tour.webm",
+      "alt": "Tour of the Session 10 hero section",
+      "w": 2160,
+      "h": 2160
     },
     {
       "src": "/assets/projects/session10/product-dashboard.webp",
