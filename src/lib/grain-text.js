@@ -28,6 +28,7 @@ import {
   paintPause,
   whenIdle,
   whenScrollSettled,
+  onPageScroll,
 } from './env.js';
 
 const SIGMAS = [0, 2, 4, 6, 8]; // blur levels @ 2576px reference
@@ -471,7 +472,11 @@ function finish(ctx, { cw, ch, pad, W, sigmas, linePx, blockPx }) {
  * downsample, every blur level, the ramp and the blend in one task was the
  * 1.5s block on a throttled device. The output is byte-for-byte the same.
  */
-const CHUNK_PIXELS = 150000;
+/* A chunk of 80k pixels is about 2-3ms of blending on a throttled machine, so
+   a heading that enters view during a scroll never lands as one long task.
+   The count changed from 150k for the same reason the pixel density below
+   dropped: the grain is a large part of a scroll's main-thread budget. */
+const CHUNK_PIXELS = 80000;
 const ASYNC_MIN_PIXELS = 250000;
 
 async function finishAsync(ctx, { cw, ch, pad, W, sigmas, linePx, blockPx }) {
@@ -687,10 +692,11 @@ function measureConfig(el) {
   const uppercase = style.textTransform === 'uppercase';
   const radius = parseFloat(el.dataset.grain) || 6;
 
-  // The canvas is the visible text, so this keeps the original 2x cap. The
-  // heavy work is chunked and the blur is computed at half resolution instead
-  // of lowering the resolution of the type itself.
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  // 1.5x rather than 2x: the canvas holds about 45% fewer pixels for the same
+  // size on screen, which is most of the paint cost of a block, and the blur
+  // that is the point of this effect already softens the glyph edges. A 1x
+  // screen is untouched.
+  const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
 
   if (!measureCtx) measureCtx = scratch();
   measureCtx.font = font;
@@ -992,7 +998,7 @@ export async function initGrainText(selector = '[data-grain]') {
   if (!pointerBound && !prefersReducedMotion() && isFinePointer()) {
     pointerBound = true;
     window.addEventListener('pointermove', onPointerMove, { passive: true });
-    window.addEventListener('scroll', onScroll, { passive: true });
+    onPageScroll(onScroll);
   }
 }
 

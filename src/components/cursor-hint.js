@@ -1,6 +1,6 @@
 import { gsap } from 'gsap';
 import { DUR, EASE } from '../lib/motion.js';
-import { isFinePointer } from '../lib/env.js';
+import { isFinePointer, onPageScroll } from '../lib/env.js';
 import { onLayout } from '../lib/layout.js';
 
 /**
@@ -142,15 +142,11 @@ export function initCursorHint() {
 
   // any of these means the pointer is no longer doing the thing it hints at
   document.addEventListener('pointerdown', hide, { passive: true });
-  window.addEventListener(
-    'scroll',
-    () => {
-      // the page moved under the cursor: every verdict is out of date
-      epoch += 1;
-      hide();
-    },
-    { passive: true },
-  );
+  onPageScroll(() => {
+    // the page moved under the cursor: every verdict is out of date
+    epoch += 1;
+    hide();
+  });
   window.addEventListener('blur', hide);
 
   // a relayout re-splits the type and rebuilds the reveals: their offsets

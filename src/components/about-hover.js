@@ -1,7 +1,7 @@
 import { gsap } from 'gsap';
 import { DUR, EASE } from '../lib/motion.js';
 import { fadeIn, isVideo, loadImage, watchInViewVideos } from '../lib/media.js';
-import { env } from '../lib/env.js';
+import { env, onPageScroll } from '../lib/env.js';
 
 /**
  * Hovering certain words in the about copy reveals a related image floating in
@@ -101,7 +101,7 @@ export function initAboutHover() {
       { passive: true },
     );
 
-    window.addEventListener('scroll', hide, { passive: true });
+    onPageScroll(hide);
     window.addEventListener('blur', hide);
     return shots;
   }
@@ -125,14 +125,10 @@ export function initAboutHover() {
   // The page moved under the cursor, so the word that was hovered is no longer
   // the one there - and the frame's magnet was measured against the old
   // layout. Put both away and let the next hover ask again.
-  window.addEventListener(
-    'scroll',
-    () => {
-      box = null;
-      hide();
-    },
-    { passive: true },
-  );
+  onPageScroll(() => {
+    box = null;
+    hide();
+  });
 
   window.addEventListener('blur', hide);
   return shots;

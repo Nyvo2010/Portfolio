@@ -10,7 +10,7 @@ import {
 } from 'simple-icons';
 import { vsCodePath } from '../lib/icons.js';
 import { DUR, EASE } from '../lib/motion.js';
-import { env } from '../lib/env.js';
+import { env, onPageScroll } from '../lib/env.js';
 import { onLayout } from '../lib/layout.js';
 import { projects, stack } from '../data.js';
 import { projectHref } from 'virtual:project-pages';
@@ -378,19 +378,15 @@ function interact(root, items, kind, box, media) {
       select(row ? rows.indexOf(row) : nearest(event.clientY), event);
     }, { passive: true });
     root.addEventListener('pointerleave', hide);
-    window.addEventListener(
-      'scroll',
-      () => {
-        // The list has moved under the cursor: its boxes, and every row's lift,
-        // are stale. Nothing stays lit or highlighting either - a cursor that
-        // merely rests somewhere while the page passes under it is not hovering
-        // anything, and the next pointermove picks the row up again.
-        geometry = null;
-        epoch += 1;
-        hide();
-      },
-      { passive: true },
-    );
+    onPageScroll(() => {
+      // The list has moved under the cursor: its boxes, and every row's lift,
+      // are stale. Nothing stays lit or highlighting either - a cursor that
+      // merely rests somewhere while the page passes under it is not hovering
+      // anything, and the next pointermove picks the row up again.
+      geometry = null;
+      epoch += 1;
+      hide();
+    });
     window.addEventListener('blur', hide);
   } else {
     // A thumb has no hover, so a tap does the selecting a cursor would. A row

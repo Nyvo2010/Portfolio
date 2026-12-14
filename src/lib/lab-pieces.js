@@ -82,17 +82,37 @@ function readMeta(src) {
 const pieces = new Map();
 let all = null;
 
-function pieceFor(src) {
-  if (!pieces.has(src)) {
-    pieces.set(
-      src,
-      readMeta(src).then((meta) => {
-        const slug = slugOf(src);
-        return { slug, src, alt: humanize(slug), ...meta };
-      }),
-    );
-  }
-  return pieces.get(src);
+/** A manifest entry is an object, or a bare path from an older manifest. */
+const srcOf = (entry) => (typeof entry === 'string' ? entry : entry.src);
+
+/**
+ * One piece, measured once.
+ *
+ * The build already reads a WebP's size and alpha flag from its header (see
+ * labManifest in vite.config.js), so nearly every piece is known here without
+ * touching a pixel. Only what the header cannot answer is probed in the page:
+ * a video, a lossless WebP, or a file the build could not read.
+ */
+function pieceFor(entry) {
+  const src = srcOf(entry);
+  if (pieces.has(src)) return pieces.get(src);
+
+  const slug = slugOf(src);
+  const base = { slug, src, alt: humanize(slug) };
+  const known = entry && entry.w && entry.h ? entry : null;
+
+  const piece = known
+    ? Promise.resolve({
+        ...base,
+        w: known.w,
+        h: known.h,
+        transparent: Boolean(known.transparent),
+        video: false,
+      })
+    : readMeta(src).then((meta) => ({ ...base, ...meta }));
+
+  pieces.set(src, piece);
+  return piece;
 }
 
 /** Every image in the lab folder, in filename order. */
@@ -103,7 +123,7 @@ export function getLabPieces() {
 
 /** Only the named pieces, in the order given (the homepage teaser). */
 export function getLabPiecesBySlug(slugs) {
-  const bySlug = new Map(manifest.map((src) => [slugOf(src), src]));
-  const srcs = slugs.map((slug) => bySlug.get(slug)).filter(Boolean);
-  return Promise.all(srcs.map(pieceFor));
+  const bySlug = new Map(manifest.map((entry) => [slugOf(srcOf(entry)), entry]));
+  const entries = slugs.map((slug) => bySlug.get(slug)).filter(Boolean);
+  return Promise.all(entries.map(pieceFor));
 }

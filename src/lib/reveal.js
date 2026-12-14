@@ -91,9 +91,11 @@ export function linkReveal(el, timeline, share) {
     start,
     end: () => `+=${length()}`,
     // Scrubbed, not toggled: the timeline's progress is read off the scroll
-    // position every frame. The smoothing is the only lag in the system, and
-    // it is there so a fling does not step the entrance a frame at a time.
-    scrub: 0.35,
+    // position every frame. A short smoothing keeps a fling from stepping the
+    // entrance, but it also holds every block this many seconds behind the
+    // wheel, and a page whose content trails the input reads as lag. A tenth of
+    // a second still softens a fling without being felt as a delay.
+    scrub: 0.1,
     animation: timeline,
   });
 

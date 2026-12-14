@@ -12,7 +12,6 @@ import { drawGuidesWithCurtain } from './lib/guides.js';
 import { getLabPieces } from './lib/lab-pieces.js';
 import { initScale } from './lib/scale.js';
 import { initLayout } from './lib/layout.js';
-import { initGrainText, renderGrainText } from './lib/grain-text.js';
 import { introHeader } from './lib/reveal.js';
 import { revealCurtainCount } from './lib/fonts.js';
 import { wait } from './lib/env.js';
@@ -34,9 +33,22 @@ document.documentElement.setAttribute('data-lab-booting', '1');
 revealCurtainCount();
 
 const applyScale = initScale();
+
+// The grain painter is the largest script on the page, so it is its own chunk.
+// The lab paints its wordmark under the curtain; the plates and their folder
+// probe are the slow part of this boot, and this fetch runs beside them.
+let grainModule = null;
+const grainReady = import('./lib/grain-text.js').catch((error) => {
+  console.error('[lab] grain', error);
+  return null;
+});
+grainReady.then((module) => {
+  grainModule = module;
+});
+
 initLayout(() => {
   applyScale();
-  renderGrainText();
+  if (grainModule) grainModule.renderGrainText();
 });
 
 safe('links', initLinks);
@@ -76,7 +88,8 @@ async function boot() {
       await Promise.race([document.fonts.ready, wait(1200)]);
     }
     try {
-      await initGrainText('[data-grain]');
+      const grain = await grainReady;
+      if (grain) await grain.initGrainText('[data-grain]');
     } catch (error) {
       console.error('[lab] grain', error);
     }

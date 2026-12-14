@@ -22,13 +22,28 @@ import { initScale } from './lib/scale.js';
 import { lineReveals, softReveals, heroIntro } from './lib/reveal.js';
 import { initLayout, onLayout } from './lib/layout.js';
 import { splitGroup, unsplit } from './lib/split.js';
-import { initGrainText, renderGrainText } from './lib/grain-text.js';
 import { drawGuidesWithCurtain } from './lib/guides.js';
 import { initSmoothScroll } from './lib/smooth-scroll.js';
 import { revealCurtainCount } from './lib/fonts.js';
 import { nextFrame } from './lib/env.js';
 
 gsap.registerPlugin(ScrollTrigger);
+
+/**
+ * The grain painter is the largest script on the page, and the first frames do
+ * not need it: nothing it paints is on screen until the hero's own paint, which
+ * happens under the curtain. It loads as its own chunk, started here so it
+ * arrives beside the fonts and the type pass, and awaited only where the hero
+ * needs it.
+ */
+let grainModule = null;
+const grainReady = import('./lib/grain-text.js').catch((error) => {
+  console.error('[portfolio] grain', error);
+  return null;
+});
+grainReady.then((module) => {
+  grainModule = module;
+});
 
 // The curtain's number must be in Inter, never the fallback it would swap out
 // of. Requesting the face first also gets the number on screen as early as it
@@ -162,7 +177,7 @@ async function boot() {
     // their progress comes from the position. This pass only rebuilds them if
     // the motion preference changed, which is why the call stays here.
     softReveals();
-    renderGrainText();
+    if (grainModule) grainModule.renderGrainText();
   });
 
   // sizing the display type has to happen against the real face, not the fallback
@@ -188,7 +203,8 @@ async function boot() {
   // the hero grain is part of the first frame, so it is painted before the
   // curtain lifts; every other block waits until it is near the viewport
   try {
-    await initGrainText();
+    const grain = await grainReady;
+    if (grain) await grain.initGrainText();
   } catch (error) {
     console.error('[portfolio] grain', error);
   }

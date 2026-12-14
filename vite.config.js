@@ -20,14 +20,60 @@ const PROJECT_MANIFEST_ID = `\0${PROJECT_MANIFEST}`;
 const GENERATED = 'generated: content/projects';
 
 /**
+ * A WebP file's own header, read here in Node.
+ *
+ * Measures its pixel size, and whether it carries an alpha channel. Both are
+ * what the lab used to learn by decoding the whole picture in the page and
+ * reading a 16x16 probe back off a canvas, once per file: at 4x CPU throttle
+ * that was eight seconds of the lab's boot, all of it before the curtain could
+ * lift. The numbers are the same ones the picture would report.
+ *
+ * `null` means "the page still has to look": a lossless WebP (its alpha flag
+ * is not in the header) and anything that is not a WebP, a video above all.
+ */
+function webpMeta(file) {
+  let buffer;
+  try {
+    buffer = fs.readFileSync(file);
+  } catch {
+    return null;
+  }
+  if (buffer.length < 30) return null;
+  if (buffer.toString('ascii', 0, 4) !== 'RIFF') return null;
+  if (buffer.toString('ascii', 8, 12) !== 'WEBP') return null;
+
+  const chunk = buffer.toString('ascii', 12, 16);
+
+  // extended format: a 24 bit little endian canvas size, one less than real
+  if (chunk === 'VP8X') {
+    const w = 1 + (buffer[24] | (buffer[25] << 8) | (buffer[26] << 16));
+    const h = 1 + (buffer[27] | (buffer[28] << 8) | (buffer[29] << 16));
+    return { w, h, transparent: (buffer[20] & 0x10) !== 0 };
+  }
+
+  // simple lossy: the start code is followed by two 14 bit sizes
+  if (chunk === 'VP8 ') {
+    if (buffer[23] !== 0x9d || buffer[24] !== 0x01 || buffer[25] !== 0x2a) return null;
+    const w = (buffer[26] | (buffer[27] << 8)) & 0x3fff;
+    const h = (buffer[28] | (buffer[29] << 8)) & 0x3fff;
+    return w && h ? { w, h, transparent: false } : null;
+  }
+
+  return null;
+}
+
+/**
  * The lab canvas shows every image in public/assets/lab. Exposing the folder
  * as a module keeps that true in dev and in the build: dropping a file in or
  * deleting one is enough, and nothing has to be listed by hand.
+ *
+ * Each entry carries the picture's size when its header could be read, so the
+ * page can lay the lattice out without decoding anything first.
  */
 function labManifest() {
   let root = process.cwd();
 
-  const files = () => {
+  const entries = () => {
     let names = [];
     try {
       names = fs.readdirSync(path.join(root, LAB_DIR));
@@ -38,7 +84,11 @@ function labManifest() {
     return names
       .filter((name) => MEDIA.test(name))
       .sort((a, b) => a.localeCompare(b))
-      .map((name) => `/assets/lab/${name}`);
+      .map((name) => {
+        const src = `/assets/lab/${name}`;
+        const meta = webpMeta(path.join(root, LAB_DIR, name));
+        return meta ? { src, ...meta } : { src };
+      });
   };
 
   return {
@@ -50,7 +100,7 @@ function labManifest() {
       return id === LAB_MANIFEST ? LAB_MANIFEST_ID : null;
     },
     load(id) {
-      return id === LAB_MANIFEST_ID ? `export default ${JSON.stringify(files())};` : null;
+      return id === LAB_MANIFEST_ID ? `export default ${JSON.stringify(entries())};` : null;
     },
     configureServer(server) {
       const dir = path.join(root, LAB_DIR);

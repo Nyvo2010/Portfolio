@@ -98,7 +98,26 @@ function flushSettled() {
   });
 }
 
-if (typeof window !== 'undefined') {
+/* ---------- one scroll listener for the whole page ---------- */
+
+const scrollWatchers = new Set();
+let scrollBound = false;
+
+/**
+ * One passive scroll listener for every part of the page that reacts to a
+ * scroll.
+ *
+ * Each component used to add its own window listener, so one scrolled frame ran
+ * the same dispatch several times and every handler paid for its own
+ * bookkeeping first. They share this listener now, and the wait above is reset
+ * once per frame instead of once per listener.
+ */
+export function onPageScroll(watcher) {
+  if (typeof window === 'undefined' || typeof watcher !== 'function') return;
+  scrollWatchers.add(watcher);
+  if (scrollBound) return;
+  scrollBound = true;
+
   window.addEventListener(
     'scroll',
     () => {
@@ -107,6 +126,13 @@ if (typeof window !== 'undefined') {
       if (settleTimer) {
         clearTimeout(settleTimer);
         settleTimer = setTimeout(flushSettled, 140);
+      }
+      for (const fn of scrollWatchers) {
+        try {
+          fn();
+        } catch (error) {
+          console.error('[portfolio] scroll', error);
+        }
       }
     },
     { passive: true },

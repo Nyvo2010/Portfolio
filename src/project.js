@@ -17,13 +17,26 @@ import { fadeIn, pictureReady, watchInViewVideos, warmMedia } from './lib/media.
 import { initLayout, onLayout } from './lib/layout.js';
 import { lineReveals, softReveals, introHeader } from './lib/reveal.js';
 import { splitGroup, unsplit } from './lib/split.js';
-import { initGrainText, renderGrainText } from './lib/grain-text.js';
 import { drawGuidesWithCurtain } from './lib/guides.js';
 import { initSmoothScroll } from './lib/smooth-scroll.js';
 import { revealCurtainCount } from './lib/fonts.js';
 import { env, nextFrame, wait } from './lib/env.js';
 
 gsap.registerPlugin(ScrollTrigger);
+
+/**
+ * The grain painter is the largest script on the page and nothing before the
+ * curtain lifts waits on it, so it is its own chunk, started here and awaited
+ * only where the title is painted. See the same note in src/main.js.
+ */
+let grainModule = null;
+const grainReady = import('./lib/grain-text.js').catch((error) => {
+  console.error('[project] grain', error);
+  return null;
+});
+grainReady.then((module) => {
+  grainModule = module;
+});
 
 // The curtain's number must be in Inter, never the fallback it would swap out of
 revealCurtainCount();
@@ -100,7 +113,7 @@ async function boot() {
     // their progress comes from the position. This pass only rebuilds them if
     // the motion preference changed, which is why the call stays here.
     softReveals();
-    renderGrainText();
+    if (grainModule) grainModule.renderGrainText();
   });
 
   safe('scale', applyScale);
@@ -119,7 +132,8 @@ async function boot() {
   try {
     // painted before the curtain lifts, so plain text never swaps to grain
     // in front of the visitor
-    await initGrainText('[data-grain]');
+    const grain = await grainReady;
+    if (grain) await grain.initGrainText('[data-grain]');
   } catch (error) {
     console.error('[project] grain', error);
   }
